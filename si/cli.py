@@ -20,6 +20,7 @@
     si gaia-resume <path> [--drain] [--json]  (SI-131: RESUME-1 resume-from-journal — a fresh process folds the bundle's journal and reports exactly where work stopped (tip, chain, per-task queued/claimed/executed/terminal); with --drain it continues draining the journal's own queue through the existing Drainer. Single-node, same bundle — not cross-machine, not a fleet)
     si gaia-mcp <path>  (SI-121: MCP-1 Gaia MCP server — stdio JSON-RPC, stdlib only; two read-only tools plus gaia_submit_intent in escalate-only shadow form: verdict journaled, never executed)
     si gaia-mcp-call [<path>] --command CMD [--server-arg A]... [--list] [--tool T] [--args JSON] [--reason R]  (SI-132: MCP-CLIENT-1 Gaia MCP client — stdio JSON-RPC, stdlib only; --list discovers an external server's tools; a governed call journals the invocation as an mcp.call intent priced by the real gate and in v1 does NOT call the server: verdict journaled, never executed)
+    si gaia-backend-probe [--url URL] [--model M] [--timeout S] [--json]  (SI-133: BACKEND-1 backend adapter probe — resolves the ONE backend config surface (argument > SI_GAIA_BACKEND_* env > default http://127.0.0.1:11434/v1) and probes the configured OpenAI-compatible endpoint via GET /models; the API key value is never printed, only whether the named env var is set)
     si gaia-export <path> [--from SEQ] [--to SEQ] [--out FILE]  (SI-122: EXPORT-1 verifiable run export — one self-contained file carrying a journal window plus the chain data to re-verify it offline; strictly read-only on the bundle)
     si gaia-verify-export <file>  (SI-122: EXPORT-1 offline verifier — recomputes the journal hash chain over an export file alone, no bundle opened; exit non-zero on any mismatch)
     si gaia-export-traces <path> [--out FILE] [--otlp-endpoint URL]  (SI-124: OBS-1 observability export — the journal mapped onto OpenTelemetry spans as OTLP/JSON, deterministic ids, read-only on the bundle; nothing is sent anywhere unless --otlp-endpoint is passed)
@@ -775,6 +776,22 @@ def cmd_gaia_mcp_call(args) -> int:
     return execute(args)
 
 
+def cmd_gaia_backend_probe(args) -> int:
+    """`si gaia-backend-probe` (SI-133, BACKEND-1): resolve
+    the ONE backend config surface — base URL, model,
+    API-key env var NAME, timeout; explicit argument >
+    SI_GAIA_BACKEND_* environment > default — print the
+    resolved config (the API key VALUE is never printed,
+    only whether the named variable is set), and probe
+    the configured OpenAI-compatible endpoint with
+    GET /models, reporting reachability honestly (exit
+    non-zero when the backend does not answer in format).
+    The implementation lives in si.gaia.backend; this is
+    its wiring."""
+    from si.gaia.backend import execute
+    return execute(args)
+
+
 def cmd_gaia_export(args) -> int:
     """`si gaia-export` (SI-122, EXPORT-1): export a
     window of the bundle's journal as ONE self-contained
@@ -1491,6 +1508,47 @@ def build_parser() -> argparse.ArgumentParser:
     pgmcpc.add_argument("--json", action="store_true",
                         help="print the report as JSON")
     pgmcpc.set_defaults(func=cmd_gaia_mcp_call)
+
+    pgbp = sub.add_parser("gaia-backend-probe", help="SI-133/"
+                                                     "BACKEND-1: "
+                                                     "resolve the "
+                                                     "ONE backend "
+                                                     "config "
+                                                     "surface "
+                                                     "(argument > "
+                                                     "SI_GAIA_"
+                                                     "BACKEND_* "
+                                                     "env > "
+                                                     "default "
+                                                     "http://"
+                                                     "127.0.0.1:"
+                                                     "11434/v1) "
+                                                     "and probe "
+                                                     "the "
+                                                     "configured "
+                                                     "OpenAI-"
+                                                     "compatible "
+                                                     "endpoint "
+                                                     "via GET "
+                                                     "/models; "
+                                                     "the API key "
+                                                     "value is "
+                                                     "never "
+                                                     "printed.")
+    pgbp.add_argument("--url", default=None,
+                      help="backend base URL override "
+                           "(default: SI_GAIA_BACKEND_URL or "
+                           "http://127.0.0.1:11434/v1)")
+    pgbp.add_argument("--model", default=None,
+                      help="model name override (default: "
+                           "SI_GAIA_BACKEND_MODEL or none)")
+    pgbp.add_argument("--timeout", type=float, default=None,
+                      help="request timeout in seconds "
+                           "(default: SI_GAIA_BACKEND_TIMEOUT "
+                           "or 30)")
+    pgbp.add_argument("--json", action="store_true",
+                      help="print the report as JSON")
+    pgbp.set_defaults(func=cmd_gaia_backend_probe)
 
     pgexp = sub.add_parser("gaia-export", help="SI-122/"
                                                "EXPORT-1: "
