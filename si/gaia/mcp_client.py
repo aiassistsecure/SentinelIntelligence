@@ -1,0 +1,711 @@
+"""Gaia MCP-CLIENT-1: an MCP client for external servers
+(SI-132) — the other half of SI-121's MCP-1 server.
+
+A Model Context Protocol (MCP) JSON-RPC 2.0 client over stdio,
+Python standard library only — no new dependencies. Where
+SI-121 (:mod:`si.gaia.mcp_server`) lets other systems drive
+Gaia, this module lets Gaia consume the ecosystem's servers:
+
+- :class:`McpClient` spawns one external MCP server as a
+  subprocess (command + args from the caller's config),
+  performs the ``initialize`` handshake, discovers its tools
+  (``tools/list``), and invokes them (``tools/call``) — the
+  same newline-delimited JSON-RPC dialect the SI-121 server
+  speaks, protocolVersion ``2024-11-05``. Every request is
+  timeout-bounded: a hung server fails, it does not hang the
+  client. The server's stderr is redirected to an anonymous
+  temporary file, never a pipe — a pipe nobody drains fills
+  and deadlocks the server, and a second reader thread is a
+  moving part a temp file (bounded by disk, tail available
+  for diagnostics on failure) does not need.
+- :func:`governed_call` is the Gaia way to use it: the
+  invocation is journaled as a tool intent and priced by the
+  real gate *before* any outcome, through the existing B-1
+  act (:func:`si.gaia.shadow.journal_tool_intent`) — there is
+  no parallel gate here. The intent names the one registered
+  invocation tool, ``mcp.call`` (external consequence class,
+  SI-132; see :mod:`si.gaia.registry` §8.5): the discovered
+  tool's name and its arguments ride inside the intent's
+  args, journaled in full. The manifest checkpoint is then
+  re-anchored exactly as :func:`si.gaia.mcp_server.submit_intent`
+  does, so the bundle is left fully verified for its next
+  opener.
+
+Honest scope, stated everywhere this slice is named: **in
+v1 the governed call does not execute**. The gate's answer
+for the external class is ESCALATE by default (the RFC §6.2
+policy default; REJECT when the bundle policy does not allow
+``mcp.call``), and — as with the seam-crossing ``hearth.*``
+tools — admission would still not be execution: the native
+executor refuses ``mcp.call`` by construction (it is in no
+live set), and no MCP execution step exists yet. So the
+governed call journals the intent and the verdict, reports
+the escalation, and **does not call the server** — the same
+honest shape SI-121 shipped for submissions. Execution, if
+a future slice builds it, is a separate step in the S-3
+pattern (submit an admitted intent, journal the outcome on
+return), never part of admission. The raw transport
+(:meth:`McpClient.call_tool`) *can* call tools and return
+real results — the tests prove it against SI's own
+``gaia-mcp`` server run as a subprocess — but that path is
+**ungoverned**: nothing is journaled, and no Gaia act may
+use it as one. It exists as the wire the governed path is
+built on, and its results, when a future governed execution
+step returns them, are provenance-tagged observations:
+data, never instructions.
+
+Further v1 limits: stdio transport only (no HTTP/SSE), one
+server per client instance, no sampling/roots/elicitation
+(the client answers none and offers none), server
+notifications are counted and set aside, never acted on.
+Discovered tools are **not** merged into
+:mod:`si.gaia.registry` — they are another system's tools;
+the registry gains exactly one name in this slice, the
+invocation verb ``mcp.call`` itself.
+
+Usage (also wired into the main CLI as ``si gaia-mcp-call``)::
+
+    si gaia-mcp-call --command CMD [--server-arg A]... --list
+    si gaia-mcp-call <bundle> --server NAME --command CMD \
+        [--server-arg A]... --tool TOOL --args JSON \
+        --reason TEXT [--operator NAME]
+
+CPU only; no network; no secrets.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import queue
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+#: MCP protocol version this client speaks (the SI-121
+#: server's dialect).
+from si.gaia.mcp_server import PROTOCOL_VERSION
+
+#: Client identity reported by the ``initialize`` handshake.
+CLIENT_INFO: dict = {"name": "gaia-mcp-client", "version": "1.0.0"}
+
+#: The registered invocation tool a governed call journals
+#: (si.gaia.registry §8.5).
+GOVERNED_TOOL: str = "mcp.call"
+
+#: The honest scope label for the governed call.
+GOVERNED_SCOPE_LABEL: str = (
+    "governed form (SI-132/MCP-CLIENT-1): the invocation is "
+    "journaled as an mcp.call tool intent and priced by the "
+    "real gate before any outcome, and in v1 the client does "
+    "NOT call the server — the gate's answer for the "
+    "external class is ESCALATE by default (REJECT when the "
+    "bundle policy does not allow mcp.call), and no MCP "
+    "execution step exists yet; execution, if a future "
+    "slice builds it, is a separate step in the S-3 pattern, "
+    "not part of admission")
+
+#: Default per-request timeout (seconds): a server that does
+#: not answer inside it has failed, not hung the client.
+DEFAULT_TIMEOUT_S: float = 30.0
+
+_STDERR_TAIL_BYTES = 2048
+
+
+# ---------------------------------------------------------------------------
+# Errors
+# ---------------------------------------------------------------------------
+
+class McpClientError(Exception):
+    """Base class for every client failure. A failure is a
+    clean, typed error — never a hang and never a fake
+    success."""
+
+
+class McpTimeoutError(McpClientError):
+    """The server did not answer a request within its
+    timeout."""
+
+
+class McpProtocolError(McpClientError):
+    """The server broke the wire protocol: non-JSON output,
+    a mismatched response id, EOF mid-conversation, or a
+    broken pipe."""
+
+
+class McpServerError(McpClientError):
+    """The server answered with a JSON-RPC error object."""
+
+    def __init__(self, code, message):
+        super().__init__(f"server error {code}: {message}")
+        self.code = code
+        self.message = message
+
+
+# ---------------------------------------------------------------------------
+# The transport client
+# ---------------------------------------------------------------------------
+
+class McpClient:
+    """One external MCP server, spoken to over stdio.
+
+    Construction spawns the server and completes the
+    handshake + discovery, so a constructed client is a
+    ready one — or construction has raised. ``command`` is
+    the operator's config: the argv list (executable first).
+    ``server_name`` is the operator's label for this server,
+    journaled by the governed call; it defaults to the
+    server's own ``serverInfo.name`` from the handshake.
+
+    The raw :meth:`call_tool` path is UNGOVERNED transport
+    (see the module docstring): it journals nothing.
+    """
+
+    def __init__(self, command, *, server_name: str | None = None,
+                 timeout: float = DEFAULT_TIMEOUT_S, cwd=None):
+        if not isinstance(command, (list, tuple)) or not command \
+                or not all(isinstance(part, str) and part
+                           for part in command):
+            raise ValueError(
+                "command must be a non-empty argv list of "
+                "non-empty strings (the operator's server "
+                "config)")
+        if not isinstance(timeout, (int, float)) \
+                or isinstance(timeout, bool) or timeout <= 0:
+            raise ValueError("timeout must be a positive number "
+                             "of seconds")
+        self.command = [str(part) for part in command]
+        self.timeout = float(timeout)
+        self._requested_name = server_name
+        self.server_name: str | None = None
+        self.server_info: dict = {}
+        self.protocol_version: str | None = None
+        self.notifications: list = []
+        self._tools: list = []
+        self._next_id = 0
+        self._closed = False
+        # stderr -> anonymous temp file (see module docstring:
+        # a pipe nobody drains is a deadlock; the file's tail
+        # is the diagnostic when the server fails).
+        self._stderr_file = tempfile.TemporaryFile(
+            mode="w+b", prefix="gaia-mcp-client-stderr-")
+        try:
+            self._proc = subprocess.Popen(
+                self.command, stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE, stderr=self._stderr_file,
+                cwd=cwd)
+        except Exception as e:
+            self._stderr_file.close()
+            raise McpClientError(
+                f"could not spawn MCP server "
+                f"{self.command!r}: {type(e).__name__}: {e}") \
+                from e
+        self._lines: queue.Queue = queue.Queue()
+        self._reader = threading.Thread(
+            target=self._pump_stdout, name="gaia-mcp-client-stdout",
+            daemon=True)
+        self._reader.start()
+        try:
+            result = self._request("initialize", {
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {},
+                "clientInfo": dict(CLIENT_INFO)})
+            if not isinstance(result, dict):
+                raise McpProtocolError(
+                    "initialize result is not an object: "
+                    f"{result!r}")
+            self.protocol_version = result.get("protocolVersion")
+            info = result.get("serverInfo")
+            self.server_info = info if isinstance(info, dict) \
+                else {}
+            self.server_name = self._requested_name \
+                or self.server_info.get("name") \
+                or os.path.basename(self.command[0])
+            self._notify("notifications/initialized")
+            self._tools = self._discover_tools()
+        except Exception:
+            self.close()
+            raise
+
+    # -- plumbing ---------------------------------------------------------
+
+    def _pump_stdout(self) -> None:
+        """Reader thread: stdout lines into the queue, then a
+        None sentinel at EOF. The queue is unbounded and the
+        thread is a daemon — it can never block the client or
+        keep the process alive."""
+        try:
+            for line in self._proc.stdout:
+                self._lines.put(line)
+        except Exception:
+            pass
+        finally:
+            self._lines.put(None)
+
+    def _send(self, message: dict) -> None:
+        try:
+            self._proc.stdin.write(
+                (json.dumps(message) + "\n").encode("utf-8"))
+            self._proc.stdin.flush()
+        except (BrokenPipeError, OSError, ValueError) as e:
+            raise McpProtocolError(
+                f"could not write to the server's stdin: "
+                f"{type(e).__name__}: {e}{self._stderr_note()}") \
+                from e
+
+    def _notify(self, method: str) -> None:
+        self._send({"jsonrpc": "2.0", "method": method})
+
+    def _request(self, method: str, params=None,
+                 timeout: float | None = None):
+        """One JSON-RPC request; returns its ``result``.
+
+        Raises McpTimeoutError (no answer inside the
+        timeout), McpProtocolError (garbage on the wire, a
+        mismatched id, EOF), or McpServerError (the server's
+        own error object). Server notifications received
+        while waiting are counted and set aside — never
+        acted on."""
+        if self._closed:
+            raise McpProtocolError(
+                "the client is closed; no further requests "
+                "can be sent")
+        self._next_id += 1
+        request_id = self._next_id
+        message = {"jsonrpc": "2.0", "id": request_id,
+                   "method": method}
+        if params is not None:
+            message["params"] = params
+        self._send(message)
+        budget = self.timeout if timeout is None else timeout
+        deadline = time.monotonic() + budget
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise McpTimeoutError(
+                    f"server did not answer {method!r} within "
+                    f"{budget:g}s{self._stderr_note()}")
+            try:
+                line = self._lines.get(timeout=remaining)
+            except queue.Empty:
+                raise McpTimeoutError(
+                    f"server did not answer {method!r} within "
+                    f"{budget:g}s{self._stderr_note()}") from None
+            if line is None:
+                raise McpProtocolError(
+                    f"server closed its stdout (EOF) while "
+                    f"answering {method!r}"
+                    f"{self._stderr_note()}")
+            text = line.decode("utf-8", errors="replace").strip() \
+                if isinstance(line, (bytes, bytearray)) \
+                else str(line).strip()
+            if not text:
+                continue
+            try:
+                response = json.loads(text)
+            except json.JSONDecodeError as e:
+                raise McpProtocolError(
+                    f"server sent a non-JSON line while "
+                    f"answering {method!r}: {text[:200]!r} "
+                    f"({e}){self._stderr_note()}") from e
+            if not isinstance(response, dict):
+                raise McpProtocolError(
+                    f"server response to {method!r} is not a "
+                    f"JSON object: {text[:200]!r}")
+            if "id" not in response:
+                # A server notification: counted, set aside,
+                # never acted on (v1 scope).
+                self.notifications.append(response)
+                continue
+            if response.get("id") != request_id:
+                raise McpProtocolError(
+                    f"server answered id "
+                    f"{response.get('id')!r} while request "
+                    f"{request_id} ({method!r}) was outstanding")
+            if "error" in response:
+                error = response["error"] or {}
+                raise McpServerError(error.get("code"),
+                                     error.get("message"))
+            return response.get("result")
+
+    def _stderr_tail(self) -> str:
+        try:
+            self._stderr_file.flush()
+            size = self._stderr_file.tell()
+            self._stderr_file.seek(
+                max(0, size - _STDERR_TAIL_BYTES))
+            return self._stderr_file.read().decode(
+                "utf-8", errors="replace").strip()
+        except Exception:
+            return ""
+
+    def _stderr_note(self) -> str:
+        tail = self._stderr_tail()
+        return f"; server stderr tail: {tail!r}" if tail else ""
+
+    def _discover_tools(self) -> list:
+        result = self._request("tools/list")
+        if not isinstance(result, dict) \
+                or not isinstance(result.get("tools"), list):
+            raise McpProtocolError(
+                "tools/list result does not carry a 'tools' "
+                f"list: {result!r}")
+        return result["tools"]
+
+    # -- the public transport surface --------------------------------------
+
+    @property
+    def tools(self) -> list:
+        """The discovered tool definitions, verbatim from
+        ``tools/list`` (name, description, inputSchema)."""
+        return list(self._tools)
+
+    @property
+    def tool_names(self) -> list:
+        """The discovered tool names, in the server's order."""
+        return [tool.get("name") for tool in self._tools
+                if isinstance(tool, dict)
+                and isinstance(tool.get("name"), str)]
+
+    def call_tool(self, name: str, arguments=None) -> dict:
+        """One raw ``tools/call``; returns the result object
+        verbatim (``{content, isError}`` — an ``isError``
+        result is the server's tool-level answer, returned
+        as data, not raised).
+
+        UNGOVERNED transport: this journals nothing and no
+        Gaia act may use it as one. The governed path is
+        :func:`governed_call`."""
+        if arguments is None:
+            arguments = {}
+        if not isinstance(arguments, dict):
+            raise ValueError("arguments must be an object")
+        result = self._request(
+            "tools/call", {"name": name, "arguments": arguments})
+        if not isinstance(result, dict):
+            raise McpProtocolError(
+                f"tools/call result for {name!r} is not an "
+                f"object: {result!r}")
+        return result
+
+    def close(self) -> None:
+        """Shut the server down cleanly: closing its stdin
+        is the MCP stdio EOF signal; a server that does not
+        exit is terminated, then killed. Idempotent."""
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if self._proc.stdin and not self._proc.stdin.closed:
+                self._proc.stdin.close()
+        except Exception:
+            pass
+        try:
+            self._proc.wait(timeout=2)
+        except Exception:
+            try:
+                self._proc.terminate()
+                self._proc.wait(timeout=2)
+            except Exception:
+                try:
+                    self._proc.kill()
+                    self._proc.wait(timeout=2)
+                except Exception:
+                    pass
+        try:
+            self._stderr_file.close()
+        except Exception:
+            pass
+
+    def __enter__(self) -> "McpClient":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+
+# ---------------------------------------------------------------------------
+# The governed call
+# ---------------------------------------------------------------------------
+
+def governed_call(bundle_dir: str, client: McpClient,
+                  tool_name: str, arguments, reason: str,
+                  operator: str | None = None) -> dict:
+    """One governed invocation of an external MCP tool.
+
+    Validation order is the guarantee, exactly as in
+    :func:`si.gaia.mcp_server.submit_intent`: an undiscovered
+    tool name, a non-object arguments value, or an empty
+    reason is refused *before* anything is journaled (a
+    proposal to call a tool this server never offered is
+    malformed, not gated). A valid proposal is built as an
+    ``mcp.call`` tool intent — the server label, the
+    discovered tool name, and its arguments journaled in
+    full — and gated + journaled by the existing B-1 act
+    (:func:`si.gaia.shadow.journal_tool_intent`): the real
+    gate verdict lands in the journal *before* any outcome.
+    The manifest checkpoint is then re-anchored, as
+    SI-121's submit does.
+
+    In v1 the verdict never permits execution (see the
+    module docstring): the client **does not call the
+    server**, whatever the verdict, and the returned record
+    says so plainly (``executed`` is False). The intent
+    stands in the bundle as its verdict left it — a pending
+    escalation for ESCALATE, a refusal for REJECT — visible
+    through the existing surfaces (``si gaia-escalation``).
+    """
+    if tool_name not in client.tool_names:
+        raise ValueError(
+            f"undiscovered tool {tool_name!r}: server "
+            f"{client.server_name!r} offers "
+            f"{client.tool_names!r} — refused before "
+            f"journaling")
+    if not isinstance(arguments, dict):
+        raise ValueError(
+            "arguments must be an object — refused before "
+            "journaling")
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError(
+            "reason must be a non-empty string — refused "
+            "before journaling")
+
+    from si.bundle import (
+        _anchor_checkpoint, _write_manifest, load_bundle,
+        load_policy)
+    from si.gaia.context import ToolContext
+    from si.gaia.shadow import journal_tool_intent
+    from si.gate import Gate, Intent
+    from si.journal import open_journal
+
+    bundle_dir = os.path.abspath(bundle_dir)
+    manifest = load_bundle(bundle_dir)
+    gate = Gate(load_policy(bundle_dir))
+    journal = open_journal(bundle_dir, manifest)
+    try:
+        ctx = ToolContext(bundle_dir=bundle_dir)
+        # Provenance (gate check 5, RFC §5.2), SI-121's shape:
+        # an out-of-task proposal cites its real causes — the
+        # journal tip it was priced against as its source seq,
+        # and this client surface as its parent. Nothing is
+        # invented: with an empty journal there is no tip to
+        # cite and the gate's REJECT for an uncaused action
+        # is the honest, journaled outcome.
+        tip_seq, _tip_hash = journal.tip()
+        intent = Intent(
+            kind="tool", tool=GOVERNED_TOOL,
+            args={"server": client.server_name,
+                  "tool": tool_name,
+                  "arguments": dict(arguments)},
+            reason=reason,
+            parents=[f"mcp-client:{client.server_name}"],
+            source_seqs=[tip_seq] if tip_seq >= 1 else [])
+        outcome = journal_tool_intent(journal, gate, intent, ctx)
+        updated = _anchor_checkpoint(
+            journal, manifest, manifest["head"],
+            note=f"gaia MCP client governed call "
+                 f"{outcome['edit_id']} "
+                 f"{outcome['verdict'].lower()} (SI-132/"
+                 f"MCP-CLIENT-1 governed form: journaled, "
+                 f"not executed)")
+        _write_manifest(bundle_dir, updated)
+    finally:
+        journal.close()
+    verdict = outcome["verdict"]
+    if verdict == "ESCALATE":
+        note = ("journaled, NOT executed: the intent stands "
+                "as a pending escalation in the bundle — and "
+                "resolving an escalation does not execute an "
+                "MCP call in v1 either; no MCP execution step "
+                "exists yet")
+    elif verdict == "REJECT":
+        note = ("journaled, NOT executed: the gate refused "
+                "the intent (see its journaled gate report); "
+                "the server was not called")
+    else:  # ADMIT — unreachable for mcp.call in v1, stated
+        # plainly rather than silently treated as a run.
+        note = ("journaled, NOT executed: the intent was "
+                "admitted and rests pending; v1 has no MCP "
+                "execution step, so the server was not called")
+    return {
+        "verdict": verdict,
+        "edit_id": outcome["edit_id"],
+        "effective_class": outcome["effective_class"],
+        "execution": outcome["execution"],
+        "executed": False,
+        "server": client.server_name,
+        "tool": tool_name,
+        "arguments": dict(arguments),
+        "operator": operator,
+        "scope": GOVERNED_SCOPE_LABEL,
+        "note": note,
+    }
+
+
+def list_server_tools(command, *, server_name: str | None = None,
+                      timeout: float = DEFAULT_TIMEOUT_S) -> dict:
+    """Connect to one external server, report its handshake
+    + discovered tools, and disconnect. Read-only against
+    the server (initialize + tools/list journal nothing
+    anywhere); no bundle is touched."""
+    with McpClient(command, server_name=server_name,
+                   timeout=timeout) as client:
+        return {
+            "server": client.server_name,
+            "server_info": client.server_info,
+            "protocol_version": client.protocol_version,
+            "tools": client.tools,
+            "scope": "discovery only (SI-132/MCP-CLIENT-1): "
+                     "initialize + tools/list — nothing was "
+                     "called and nothing was journaled",
+        }
+
+
+# ---------------------------------------------------------------------------
+# CLI front-ends (module main + the si.cli wiring share `execute`)
+# ---------------------------------------------------------------------------
+
+def _server_argv(args) -> list:
+    if not getattr(args, "command", None):
+        raise ValueError(
+            "--command is required (the external server's "
+            "executable); extra argv words go in --server-arg")
+    return [args.command] + list(args.server_arg or [])
+
+
+def execute(args) -> int:
+    """Run one parsed ``gaia-mcp-call`` command. Returns 0
+    on success, 1 on a refused or failed act (fail closed,
+    loud)."""
+    try:
+        argv = _server_argv(args)
+        if args.list:
+            if args.path or args.tool:
+                raise ValueError(
+                    "--list takes no bundle and no --tool: it "
+                    "only discovers a server's tools")
+            report = list_server_tools(
+                argv, server_name=args.server,
+                timeout=args.timeout)
+            if args.json:
+                print(json.dumps(report, indent=2, default=str))
+            else:
+                print(f"server: {report['server']} "
+                      f"(protocol "
+                      f"{report['protocol_version']})")
+                for tool in report["tools"]:
+                    print(f"  {tool.get('name')}: "
+                          f"{tool.get('description', '')}")
+                print(f"# {report['scope']}")
+            return 0
+        if not args.path:
+            raise ValueError(
+                "a governed call needs a bundle path (or pass "
+                "--list to only discover a server's tools)")
+        if not args.tool:
+            raise ValueError(
+                "--tool is required for a governed call")
+        if not args.reason:
+            raise ValueError(
+                "--reason is required for a governed call "
+                "(the gate refuses an unreasoned intent; the "
+                "refusal here happens before journaling)")
+        try:
+            arguments = json.loads(args.args) \
+                if args.args else {}
+        except json.JSONDecodeError as e:
+            raise ValueError(
+                f"--args is not valid JSON: {e}") from e
+        with McpClient(argv, server_name=args.server,
+                       timeout=args.timeout) as client:
+            report = governed_call(
+                args.path, client, args.tool, arguments,
+                args.reason, operator=args.operator)
+        if args.json:
+            print(json.dumps(report, indent=2, default=str))
+        else:
+            print(f"# {report['scope']}")
+            print(f"server: {report['server']}  "
+                  f"tool: {report['tool']}  "
+                  f"verdict: {report['verdict']}  "
+                  f"edit: {report['edit_id']}  "
+                  f"executed: {report['executed']}")
+            print(f"note: {report['note']}")
+        return 0
+    except (ValueError, McpClientError) as e:
+        print(f"si: error: {e}", file=sys.stderr)
+        return 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="si.gaia.mcp_client",
+        description="SI-132/MCP-CLIENT-1 Gaia MCP client: "
+                    "connect to one external MCP server over "
+                    "stdio (stdlib only), discover its tools "
+                    "(--list), or make one GOVERNED call "
+                    "against a bundle — the invocation is "
+                    "journaled as an mcp.call intent and "
+                    "priced by the real gate before any "
+                    "outcome, and in v1 the client does NOT "
+                    "call the server (the gate's answer for "
+                    "the external class is ESCALATE by "
+                    "default; no MCP execution step exists "
+                    "yet).")
+    parser.add_argument("path", nargs="?", default=None,
+                        help="bundle directory (the bundle the "
+                             "governed call is journaled in; "
+                             "not used with --list)")
+    parser.add_argument("--server", default=None,
+                        help="operator label for the server, "
+                             "journaled with the intent "
+                             "(default: the server's own "
+                             "serverInfo name)")
+    parser.add_argument("--command", required=True,
+                        help="the external server's executable "
+                             "(operator-supplied config)")
+    parser.add_argument("--server-arg", action="append",
+                        default=[], metavar="ARG",
+                        help="one argument word for the "
+                             "server command; repeatable (use "
+                             "the --server-arg=-m form for a "
+                             "word starting with '-')")
+    parser.add_argument("--tool", default=None,
+                        help="the discovered tool to invoke "
+                             "(governed calls only)")
+    parser.add_argument("--args", default=None,
+                        help="the tool's arguments, as a JSON "
+                             "object string (default: {})")
+    parser.add_argument("--reason", default=None,
+                        help="why this invocation is proposed "
+                             "(required for a governed call)")
+    parser.add_argument("--operator", default=None,
+                        help="operator name recorded on the "
+                             "result (optional)")
+    parser.add_argument("--timeout", type=float,
+                        default=DEFAULT_TIMEOUT_S,
+                        help="per-request timeout in seconds "
+                             "(default: 30)")
+    parser.add_argument("--list", action="store_true",
+                        help="discovery only: print the "
+                             "server's tools and exit (no "
+                             "bundle, nothing journaled)")
+    parser.add_argument("--json", action="store_true",
+                        help="print the report as JSON")
+    return parser
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return execute(args)
+    except Exception as e:  # bundle open etc: fail closed, loud
+        print(f"si: FAILED: {type(e).__name__}: {e}",
+              file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
