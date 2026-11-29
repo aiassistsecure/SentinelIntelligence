@@ -17,6 +17,7 @@
     si gaia-events [--url U] [--after SEQ] [--collection C] [--event E] [--kind K] [--task SEQ] [--follow] [--follow-resilient] [--max-events N] [--max-attempts N] [--backoff-base S] [--backoff-cap S] [--max-duration S] [--json] [--verify BUNDLE]
     si gaia-escalation <path> list|show|resolve|spend|poll-outcome|reconcile-outcome [...]  (SI-113: CLI approval trigger for escalated intents; SI-116: resolution spend + outcome leg)
     si gaia-diff <path> <seq_a> <seq_b> [--task SEQ] [--json]  (SI-118: DIFFVIEW-1 checkpoint diff view — read-only diff of journaled state between two journal prefixes)
+    si gaia-resume <path> [--drain] [--json]  (SI-131: RESUME-1 resume-from-journal — a fresh process folds the bundle's journal and reports exactly where work stopped (tip, chain, per-task queued/claimed/executed/terminal); with --drain it continues draining the journal's own queue through the existing Drainer. Single-node, same bundle — not cross-machine, not a fleet)
     si gaia-mcp <path>  (SI-121: MCP-1 Gaia MCP server — stdio JSON-RPC, stdlib only; two read-only tools plus gaia_submit_intent in escalate-only shadow form: verdict journaled, never executed)
     si gaia-export <path> [--from SEQ] [--to SEQ] [--out FILE]  (SI-122: EXPORT-1 verifiable run export — one self-contained file carrying a journal window plus the chain data to re-verify it offline; strictly read-only on the bundle)
     si gaia-verify-export <file>  (SI-122: EXPORT-1 offline verifier — recomputes the journal hash chain over an export file alone, no bundle opened; exit non-zero on any mismatch)
@@ -726,6 +727,22 @@ def cmd_gaia_diff(args) -> int:
     return execute(args)
 
 
+def cmd_gaia_resume(args) -> int:
+    """`si gaia-resume` (SI-131, RESUME-1): explicit
+    cross-process resume-from-journal — fold the bundle's
+    journal in this fresh process and report exactly where
+    work stopped (tip seq + hash, chain verification,
+    per-task queued/claimed/executed/terminal counts and
+    last activity); with --drain, continue draining queued
+    intents from the journal alone through the existing
+    Drainer (same gate/journal semantics, nothing
+    bypassed). Single-node, same bundle: not cross-machine,
+    not a fleet. The implementation lives in
+    si.gaia.resume; this is its wiring."""
+    from si.gaia.resume import execute
+    return execute(args)
+
+
 def cmd_gaia_mcp(args) -> int:
     """`si gaia-mcp` (SI-121, MCP-1): the Gaia MCP server —
     a minimal MCP JSON-RPC 2.0 server over stdio (stdlib
@@ -1304,6 +1321,47 @@ def build_parser() -> argparse.ArgumentParser:
     pgdiff.add_argument("--json", action="store_true",
                         help="print the diff as JSON")
     pgdiff.set_defaults(func=cmd_gaia_diff)
+
+    pgresume = sub.add_parser("gaia-resume", help="SI-131/"
+                                                "RESUME-1: "
+                                                "explicit "
+                                                "cross-process "
+                                                "resume-from-"
+                                                "journal — a "
+                                                "fresh process "
+                                                "folds the "
+                                                "bundle's "
+                                                "journal and "
+                                                "reports "
+                                                "exactly where "
+                                                "work stopped "
+                                                "(tip, chain, "
+                                                "per-task "
+                                                "queued/claimed/"
+                                                "executed/"
+                                                "terminal); "
+                                                "with --drain "
+                                                "it continues "
+                                                "draining the "
+                                                "journal's own "
+                                                "queue through "
+                                                "the existing "
+                                                "Drainer. "
+                                                "Single-node, "
+                                                "same bundle — "
+                                                "not cross-"
+                                                "machine, not "
+                                                "a fleet.")
+    pgresume.add_argument("path", help="bundle directory")
+    pgresume.add_argument("--drain", action="store_true",
+                          help="after reporting, drain claimable "
+                               "queued intents through the "
+                               "existing Drainer (same gate/"
+                               "journal semantics; nothing "
+                               "bypassed)")
+    pgresume.add_argument("--json", action="store_true",
+                          help="print the report as JSON")
+    pgresume.set_defaults(func=cmd_gaia_resume)
 
     pgmcp = sub.add_parser("gaia-mcp", help="SI-121/MCP-1: "
                                             "the Gaia MCP "
