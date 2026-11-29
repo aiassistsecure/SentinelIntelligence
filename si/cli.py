@@ -19,6 +19,7 @@
     si gaia-diff <path> <seq_a> <seq_b> [--task SEQ] [--json]  (SI-118: DIFFVIEW-1 checkpoint diff view — read-only diff of journaled state between two journal prefixes)
     si gaia-resume <path> [--drain] [--json]  (SI-131: RESUME-1 resume-from-journal — a fresh process folds the bundle's journal and reports exactly where work stopped (tip, chain, per-task queued/claimed/executed/terminal); with --drain it continues draining the journal's own queue through the existing Drainer. Single-node, same bundle — not cross-machine, not a fleet)
     si gaia-mcp <path>  (SI-121: MCP-1 Gaia MCP server — stdio JSON-RPC, stdlib only; two read-only tools plus gaia_submit_intent in escalate-only shadow form: verdict journaled, never executed)
+    si gaia-mcp-call [<path>] --command CMD [--server-arg A]... [--list] [--tool T] [--args JSON] [--reason R]  (SI-132: MCP-CLIENT-1 Gaia MCP client — stdio JSON-RPC, stdlib only; --list discovers an external server's tools; a governed call journals the invocation as an mcp.call intent priced by the real gate and in v1 does NOT call the server: verdict journaled, never executed)
     si gaia-export <path> [--from SEQ] [--to SEQ] [--out FILE]  (SI-122: EXPORT-1 verifiable run export — one self-contained file carrying a journal window plus the chain data to re-verify it offline; strictly read-only on the bundle)
     si gaia-verify-export <file>  (SI-122: EXPORT-1 offline verifier — recomputes the journal hash chain over an export file alone, no bundle opened; exit non-zero on any mismatch)
     si gaia-export-traces <path> [--out FILE] [--otlp-endpoint URL]  (SI-124: OBS-1 observability export — the journal mapped onto OpenTelemetry spans as OTLP/JSON, deterministic ids, read-only on the bundle; nothing is sent anywhere unless --otlp-endpoint is passed)
@@ -758,6 +759,22 @@ def cmd_gaia_mcp(args) -> int:
     return execute(args)
 
 
+def cmd_gaia_mcp_call(args) -> int:
+    """`si gaia-mcp-call` (SI-132, MCP-CLIENT-1): the Gaia
+    MCP client — connect to one external MCP server over
+    stdio (stdlib only), discover its tools (--list), or
+    make one GOVERNED call against a bundle: the invocation
+    is journaled as an mcp.call tool intent and priced by
+    the real gate before any outcome, through the existing
+    B-1 act, and in v1 the client does NOT call the server
+    — the gate's answer for the external class is ESCALATE
+    by default and no MCP execution step exists yet. The
+    implementation lives in si.gaia.mcp_client; this is
+    its wiring."""
+    from si.gaia.mcp_client import execute
+    return execute(args)
+
+
 def cmd_gaia_export(args) -> int:
     """`si gaia-export` (SI-122, EXPORT-1): export a
     window of the bundle's journal as ONE self-contained
@@ -1395,6 +1412,85 @@ def build_parser() -> argparse.ArgumentParser:
     pgmcp.add_argument("path", help="bundle directory (the "
                                     "default bundle served)")
     pgmcp.set_defaults(func=cmd_gaia_mcp)
+
+    pgmcpc = sub.add_parser("gaia-mcp-call", help="SI-132/"
+                                                  "MCP-CLIENT-1: "
+                                                  "the Gaia MCP "
+                                                  "client — "
+                                                  "connect to "
+                                                  "one external "
+                                                  "MCP server "
+                                                  "over stdio "
+                                                  "(stdlib "
+                                                  "only), "
+                                                  "discover its "
+                                                  "tools "
+                                                  "(--list), or "
+                                                  "make one "
+                                                  "GOVERNED call "
+                                                  "against a "
+                                                  "bundle: the "
+                                                  "invocation is "
+                                                  "journaled as "
+                                                  "an mcp.call "
+                                                  "intent and "
+                                                  "priced by the "
+                                                  "real gate "
+                                                  "before any "
+                                                  "outcome, and "
+                                                  "in v1 the "
+                                                  "client does "
+                                                  "NOT call the "
+                                                  "server (the "
+                                                  "gate's answer "
+                                                  "for the "
+                                                  "external "
+                                                  "class is "
+                                                  "ESCALATE by "
+                                                  "default; no "
+                                                  "MCP execution "
+                                                  "step exists "
+                                                  "yet).")
+    pgmcpc.add_argument("path", nargs="?", default=None,
+                        help="bundle directory (the bundle "
+                             "the governed call is journaled "
+                             "in; not used with --list)")
+    pgmcpc.add_argument("--server", default=None,
+                        help="operator label for the server, "
+                             "journaled with the intent "
+                             "(default: the server's own "
+                             "serverInfo name)")
+    pgmcpc.add_argument("--command", required=True,
+                        help="the external server's executable "
+                             "(operator-supplied config)")
+    pgmcpc.add_argument("--server-arg", action="append",
+                        default=[], metavar="ARG",
+                        help="one argument word for the server "
+                             "command; repeatable (use the "
+                             "--server-arg=-m form for a word "
+                             "starting with '-')")
+    pgmcpc.add_argument("--tool", default=None,
+                        help="the discovered tool to invoke "
+                             "(governed calls only)")
+    pgmcpc.add_argument("--args", default=None,
+                        help="the tool's arguments, as a JSON "
+                             "object string (default: {})")
+    pgmcpc.add_argument("--reason", default=None,
+                        help="why this invocation is proposed "
+                             "(required for a governed call)")
+    pgmcpc.add_argument("--operator", default=None,
+                        help="operator name recorded on the "
+                             "result (optional)")
+    pgmcpc.add_argument("--timeout", type=float, default=30.0,
+                        help="per-request timeout in seconds "
+                             "(default: 30)")
+    pgmcpc.add_argument("--list", action="store_true",
+                        help="discovery only: print the "
+                             "server's tools and exit (no "
+                             "bundle, nothing journaled)")
+    pgmcpc.add_argument("--json", action="store_true",
+                        help="print the report as JSON")
+    pgmcpc.set_defaults(func=cmd_gaia_mcp_call)
 
     pgexp = sub.add_parser("gaia-export", help="SI-122/"
                                                "EXPORT-1: "

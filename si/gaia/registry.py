@@ -43,6 +43,18 @@ Their consequence class is ``external`` — the honest class for an
 actuation whose effect lands on a system outside SI's work root —
 which answers the class-vocabulary question G-9 §16.4 left open
 for these names: no new class was invented.
+
+SI-132 / MCP-CLIENT-1 adds exactly one more name in the same
+pattern (see the §8.5 block below): ``mcp.call``, the governed
+act of invoking one tool on an external MCP server. Registration
+is again *existence only*: the name is in no live set, no SI
+executor handler exists for it, and its consequence class is
+``external``. The tools an MCP server *discovers* are never
+registered — they are another system's tools, not Gaia's; they
+ride inside an ``mcp.call`` intent's args (server, tool,
+arguments — journaled in full) and are priced as the external
+invocation they are. See :mod:`si.gaia.mcp_client` and
+docs/SI-132-mcp-client.md.
 """
 from __future__ import annotations
 
@@ -130,7 +142,9 @@ _SEAM_PENDING_RESULT = {
         "detail": {"type": "string"}}}
 
 # The v1 surface: the RFC §8 table (12 tools) plus, since
-# SI-55/S-2b, the two seam-crossing hearth.* tools of §8.4 below.
+# SI-55/S-2b, the two seam-crossing hearth.* tools of §8.4 below,
+# plus, since SI-132, the one MCP-client invocation name of
+# §8.5 below.
 # A test asserts the RFC subset equals the RFC §8 table exactly
 # and the full registry equals RFC + hearth seam names exactly.
 _TOOLS = [
@@ -362,6 +376,48 @@ _TOOLS = [
         _SEAM_PENDING_RESULT,
         "external", "one-way",
         introduced_by="SI-55/S-2b"),
+    # -- §8.5 the MCP-client invocation (SI-132 / MCP-CLIENT-1) -----
+    # NOT locally executable: no executor handler exists and this
+    # name is in no LIVE_TOOLS set — the B-3 executor refuses it
+    # by construction, exactly as it refuses the §8.4 seam names.
+    # Registering the name lets the gate price a proposed external
+    # MCP invocation as what it is — an act whose effect lands on
+    # another system — with the server label, the discovered tool
+    # name, and its arguments journaled in full with the intent.
+    # The discovered tools themselves are NOT registered (they are
+    # not Gaia tools). In v1 the gate's answer for this tool is
+    # ESCALATE (the external-class default, and the B-2/B-3 hold
+    # on external-effective intents), and the MCP client's
+    # governed call (si.gaia.mcp_client) journals the verdict and
+    # does not call — execution is a future slice's separate
+    # step, in the S-3 pattern, not part of admission.
+    _spec(
+        "mcp.call",
+        "Invoke one tool on an external MCP server (stdio "
+        "transport) — the SI-132 governed client act. SI "
+        "registers the name so the gate can price the "
+        "invocation; the discovered tool being invoked is "
+        "another system's tool and is NOT itself registered — "
+        "it rides in this intent's args alongside the server "
+        "label and its arguments object, journaled in full. "
+        "No local execution exists: the name is in no live "
+        "set and the executor refuses it. In v1 the governed "
+        "call journals the gate's verdict (ESCALATE by "
+        "default for the external class) and does not call "
+        "the server; a future execution step, if one is ever "
+        "built, is separate from admission (the S-3 pattern).",
+        {"type": "object",
+         "required": ["server", "tool", "arguments"],
+         "properties": {"server": _STR, "tool": _STR,
+                        "arguments": {"type": "object"}}},
+        {"type": "object", "required": ["status"],
+         "properties": {
+             "status": {"type": "string", "enum": ["pending"]},
+             "server": {"type": "string"},
+             "tool": {"type": "string"},
+             "detail": {"type": "string"}}},
+        "external", "one-way", timeout=120,
+        introduced_by="SI-132/MCP-CLIENT-1"),
 ]
 
 #: name -> ToolSpec, in RFC §8 order.
@@ -385,6 +441,15 @@ HEARTH_SEAM_TOOL_NAMES = frozenset({"hearth.restart", "hearth.notify"})
 #: Alias naming the property, not the origin: tools whose
 #: execution (S-3/SI-56, si.gaia.seam_submit) crosses the seam.
 SEAM_CROSSING_TOOLS = HEARTH_SEAM_TOOL_NAMES
+
+#: The MCP-client invocation name registered by SI-132 /
+#: MCP-CLIENT-1: the governed act of invoking an external MCP
+#: server's tool. Registration is existence only — the name is
+#: deliberately in NEITHER live set and NOT in
+#: SEAM_CROSSING_TOOLS (the gate's seam exception is the fork's;
+#: this name gets no exception), and the tools discovered on
+#: any MCP server are never registered under their own names.
+MCP_TOOL_NAMES = frozenset({"mcp.call"})
 
 #: The SI-43 / B-2 LIVE set (RFC §15 B-2): the read/write-class
 #: tools of §8.1 + §8.2 whose execution is live, miniature-scoped,

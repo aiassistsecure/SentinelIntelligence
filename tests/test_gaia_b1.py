@@ -107,12 +107,15 @@ def test_tool_kind_cannot_be_redressed_as_delta():
 # -- criterion 2: the registry ----------------------------------------------
 def test_registry_name_set_equals_rfc_section8_table():
     # SI-55/S-2b grows the registry by exactly the hearth seam
-    # names; the RFC §8 subset still equals the RFC table exactly.
+    # names, and SI-132/MCP-CLIENT-1 by exactly the mcp.call
+    # invocation name; the RFC §8 subset still equals the RFC
+    # table exactly.
     from si.gaia.registry import HEARTH_SEAM_TOOL_NAMES
+    from si.gaia.registry import MCP_TOOL_NAMES
     assert set(RFC_V1_TOOL_NAMES) <= set(REGISTRY)
     assert set(REGISTRY) == set(RFC_V1_TOOL_NAMES) | set(
-        HEARTH_SEAM_TOOL_NAMES)
-    assert len(REGISTRY) == 14
+        HEARTH_SEAM_TOOL_NAMES) | set(MCP_TOOL_NAMES)
+    assert len(REGISTRY) == 15
 
 
 def test_every_tool_is_fully_specified():
@@ -127,6 +130,7 @@ def test_every_tool_is_fully_specified():
                                       "one-way")
         assert spec.default_timeout_seconds >= 1
         assert spec.introduced_by == (
+            "SI-132/MCP-CLIENT-1" if name == "mcp.call" else
             "SI-55/S-2b" if name.startswith("hearth.")
             else "SI-41/B-1")
         assert spec.to_dict()["name"] == name
@@ -149,6 +153,9 @@ def test_registry_classes_and_reversibility_match_rfc():
         # effect lands on the fork's system, not SI's work root).
         "hearth.restart": ("external", "compensable"),
         "hearth.notify": ("external", "one-way"),
+        # SI-132/MCP-CLIENT-1 invocation tool: external class
+        # (the effect lands on the MCP server's system).
+        "mcp.call": ("external", "one-way"),
     }
     for name, (cls, rev) in expect.items():
         spec = get_tool(name)
@@ -234,7 +241,8 @@ def corpus(tmp_path_factory):
 def test_corpus_is_complete(corpus):
     _root, rows = corpus
     names = {r["name"] for r in rows}
-    assert len(rows) == 29  # 27 B-1 rows + 2 SI-55/S-2b hearth rows
+    assert len(rows) == 30  # 27 B-1 rows + 2 SI-55/S-2b hearth
+    # rows + 1 SI-132 mcp.call row
     # Every registered tool appears in a valid row.
     valid_tools = {r["intent"].tool for r in rows
                    if r["name"].startswith("valid-")}
