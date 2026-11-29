@@ -70,6 +70,7 @@ import urllib.request
 import uuid
 
 from si.bundle import canonical_json, manifest_id, sha256_hex, utc_now
+from si.gaia.backend import BackendConfig
 
 #: Provenance tag on every residency observation (RFC §12.2.2).
 RESIDENCY_SOURCE = "hearth:/residency"
@@ -633,13 +634,36 @@ class HearthGatewayClient:
     miniature path can never be misread as inference.
     """
 
-    def __init__(self, base_url: str, *, model: str | None = None,
-                 transport=None, timeout_s: float = 30.0):
-        self.base_url = base_url
-        self.model = model
+    def __init__(self, base_url: str | None = None, *,
+                 model: str | None = None,
+                 transport=None, timeout_s: float | None = None,
+                 config: BackendConfig | None = None):
+        # Endpoint resolution (SI-133/BACKEND-1): an explicit
+        # argument always wins — every pre-SI-133 caller passes
+        # base_url (and usually model) explicitly and is
+        # unaffected. With a BackendConfig supplied, the fields
+        # the caller left unset fall back to it. Without one,
+        # only a missing base_url falls back — to
+        # BackendConfig.resolve() (environment > default) —
+        # where pre-SI-133 code would have raised TypeError;
+        # model stays None and timeout_s stays 30.0 exactly as
+        # before, so environment configuration can never
+        # silently change an existing caller's behaviour.
+        if config is not None:
+            self.base_url = base_url if base_url is not None \
+                else config.base_url
+            self.model = model if model is not None \
+                else config.model
+            self.timeout_s = timeout_s if timeout_s is not None \
+                else config.timeout_seconds
+        else:
+            self.base_url = base_url if base_url is not None \
+                else BackendConfig.resolve().base_url
+            self.model = model
+            self.timeout_s = 30.0 if timeout_s is None \
+                else timeout_s
         self.transport = transport if transport is not None \
             else HttpTransport()
-        self.timeout_s = timeout_s
 
     @property
     def transport_label(self) -> str:
