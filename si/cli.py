@@ -18,6 +18,7 @@
     si gaia-escalation <path> list|show|resolve|spend|poll-outcome|reconcile-outcome [...]  (SI-113: CLI approval trigger for escalated intents; SI-116: resolution spend + outcome leg)
     si gaia-diff <path> <seq_a> <seq_b> [--task SEQ] [--json]  (SI-118: DIFFVIEW-1 checkpoint diff view — read-only diff of journaled state between two journal prefixes)
     si gaia-resume <path> [--drain] [--json]  (SI-131: RESUME-1 resume-from-journal — a fresh process folds the bundle's journal and reports exactly where work stopped (tip, chain, per-task queued/claimed/executed/terminal); with --drain it continues draining the journal's own queue through the existing Drainer. Single-node, same bundle — not cross-machine, not a fleet)
+    si gaia-cost <path> [--json]  (SI-134: COST-1 cost accounting from the journal — a read-only rollup in the units the journal actually carries: intent/verdict/outcome counts per task, per tool, and in total, executor wall time from genuine tool_result records, gateway-reported tokens and client-observed latency from gaia_proposal_response records. Quantities the journal does not record — money first among them — are named NOT RECORDED, never estimated. Not billing, not pricing, not a budget system)
     si gaia-mcp <path>  (SI-121: MCP-1 Gaia MCP server — stdio JSON-RPC, stdlib only; two read-only tools plus gaia_submit_intent in escalate-only shadow form: verdict journaled, never executed)
     si gaia-mcp-call [<path>] --command CMD [--server-arg A]... [--list] [--tool T] [--args JSON] [--reason R]  (SI-132: MCP-CLIENT-1 Gaia MCP client — stdio JSON-RPC, stdlib only; --list discovers an external server's tools; a governed call journals the invocation as an mcp.call intent priced by the real gate and in v1 does NOT call the server: verdict journaled, never executed)
     si gaia-backend-probe [--url URL] [--model M] [--timeout S] [--json]  (SI-133: BACKEND-1 backend adapter probe — resolves the ONE backend config surface (argument > SI_GAIA_BACKEND_* env > default http://127.0.0.1:11434/v1) and probes the configured OpenAI-compatible endpoint via GET /models; the API key value is never printed, only whether the named env var is set)
@@ -745,6 +746,23 @@ def cmd_gaia_resume(args) -> int:
     return execute(args)
 
 
+def cmd_gaia_cost(args) -> int:
+    """`si gaia-cost` (SI-134, COST-1): cost accounting from
+    the journal — a read-only rollup of one bundle's journal
+    in the units the journal actually carries (intent /
+    verdict / outcome counts per task, per tool, and in
+    total; executor wall time from genuine tool_result
+    records; gateway-reported tokens and client-observed
+    latency from gaia_proposal_response records).
+    Quantities the journal does not record — money first
+    among them — are named NOT RECORDED, never estimated.
+    Not billing, not pricing, not a budget system. The
+    implementation lives in si.gaia.cost; this is its
+    wiring."""
+    from si.gaia.cost import execute
+    return execute(args)
+
+
 def cmd_gaia_mcp(args) -> int:
     """`si gaia-mcp` (SI-121, MCP-1): the Gaia MCP server —
     a minimal MCP JSON-RPC 2.0 server over stdio (stdlib
@@ -1396,6 +1414,31 @@ def build_parser() -> argparse.ArgumentParser:
     pgresume.add_argument("--json", action="store_true",
                           help="print the report as JSON")
     pgresume.set_defaults(func=cmd_gaia_resume)
+
+    pgcost = sub.add_parser("gaia-cost", help="SI-134/COST-1: "
+                                              "cost accounting "
+                                              "from the journal "
+                                              "— a read-only "
+                                              "rollup in the "
+                                              "units the journal "
+                                              "actually carries "
+                                              "(counts per task, "
+                                              "per tool, per "
+                                              "verdict; executor "
+                                              "wall time; "
+                                              "gateway-reported "
+                                              "tokens). "
+                                              "Quantities the "
+                                              "journal does not "
+                                              "record — money "
+                                              "first among them "
+                                              "— are named NOT "
+                                              "RECORDED, never "
+                                              "estimated.")
+    pgcost.add_argument("path", help="bundle directory")
+    pgcost.add_argument("--json", action="store_true",
+                        help="print the report as JSON")
+    pgcost.set_defaults(func=cmd_gaia_cost)
 
     pgmcp = sub.add_parser("gaia-mcp", help="SI-121/MCP-1: "
                                             "the Gaia MCP "
