@@ -1,4 +1,5 @@
-"""Gaia A2A Agent Card (SI-129; task surface SI-135).
+"""Gaia A2A Agent Card (SI-129; task surface SI-135; task
+stream SI-139).
 
 An A2A-style Agent Card for the Gaia node, in the shape the A2A
 protocol publishes at ``/.well-known/agent-card.json``: name,
@@ -27,12 +28,16 @@ are about streaming, push, and state-transition history, none
 of which the task surface adds:
 
 - ``streaming: false`` — A2A streaming (JSON-RPC
-  ``tasks/sendSubscribe``) is not implemented. Gaia *does* have a
-  separate SSE event spine (``GET /events`` on the Gaia service,
-  SI-47/SI-48: journal rows as server-sent events, resumable via
-  ``Last-Event-ID``); that is described, as it actually exists,
-  under ``x-gaia-sse-events`` and is **not** claimed as A2A
-  streaming.
+  ``tasks/sendSubscribe``) is not implemented, and this field
+  is about that spec method, so it stays false. Gaia *does*
+  stream for real in its own native form: the SI-47/SI-48 SSE
+  event spine (``GET /events``: journal rows as server-sent
+  events, resumable via ``Last-Event-ID``) and, since SI-139,
+  ``GET /a2a/tasks/<seq>/stream`` — one A2A task's state
+  transitions as SSE, derived from the journal as they are
+  journaled. Those are described, as they actually exist,
+  under ``x-gaia-sse-events`` / ``x-gaia-a2a-tasks.stream``
+  and are **not** claimed as A2A spec streaming.
 - ``pushNotifications: false`` — no push endpoint exists.
 - ``stateTransitionHistory: false`` — no A2A task state history
   endpoint exists. (Gaia's own provenance trails, ``GET
@@ -90,7 +95,11 @@ A2A_SCOPE_LABEL = (
     "GET /a2a/tasks — see x-gaia-a2a-tasks): one tool intent "
     "per task, gated and journaled before anything runs, and "
     "this surface executes nothing itself (an ADMIT rests "
-    "queued for the existing queue/drain machinery). No A2A "
+    "queued for the existing queue/drain machinery). SI-139 "
+    "adds Gaia-native streaming of a task's state transitions "
+    "(GET /a2a/tasks/<seq>/stream, SSE over the SI-47 spine, "
+    "derived from the journal) — real and end-to-end, but NOT "
+    "the spec's tasks/sendSubscribe method. No A2A "
     "JSON-RPC methods are implemented (no tasks/send, "
     "tasks/sendSubscribe, tasks/get or tasks/cancel, and no "
     "push notifications) and no spec compliance is claimed — "
@@ -106,16 +115,21 @@ A2A_TASKS = {
     "submit": "POST /a2a/tasks",
     "get": "GET /a2a/tasks/<seq>",
     "list": "GET /a2a/tasks",
+    "stream": "GET /a2a/tasks/<seq>/stream",
     "label": A2A_TASKS_LABEL,
 }
 
 #: The SSE event spine, described only as it actually exists.
 SSE_EVENTS_LABEL = (
-    "Gaia-native, NOT A2A streaming: GET /events on the Gaia "
-    "service (SI-47/SI-48) streams journal rows as server-sent "
-    "events whose id is the journal seq, resumable via the "
-    "Last-Event-ID header (or ?after=), replaying then following "
-    "live by poll-the-journal. It is not the A2A "
+    "Gaia-native, NOT A2A streaming: GET /events on the "
+    "Gaia service (SI-47/SI-48) streams journal rows as "
+    "server-sent events whose id is the journal seq, resumable "
+    "via the Last-Event-ID header (or ?after=), replaying then "
+    "following live by poll-the-journal. SI-139 adds "
+    "GET /a2a/tasks/<seq>/stream on the same spine: one A2A "
+    "task's state transitions (derived from the journal by "
+    "re-folding at each journaled row that moves the task) as "
+    "they are journaled. Neither is the A2A "
     "tasks/sendSubscribe method, which is not implemented.")
 
 #: Gaia-native endpoints that actually exist on `si gaia-serve`
@@ -136,6 +150,12 @@ SERVICE_ENDPOINTS = {
         "one A2A task's current folded state (SI-135)"),
     "GET /a2a/tasks": (
         "every journaled task's folded state (SI-135)"),
+    "GET /a2a/tasks/<seq>/stream": (
+        "one A2A task's state transitions as server-sent "
+        "events (SI-139): derived from the journal over the "
+        "SI-47 SSE spine, resumable via Last-Event-ID; "
+        "Gaia-native streaming, not the A2A spec's "
+        "tasks/sendSubscribe"),
     "POST /tasks": (
         "submit one task (scripted intents) through the B-3 "
         "machinery; returns the result with its journal-"
@@ -299,7 +319,8 @@ def validate_agent_card(card) -> list:
             or tasks.get("supported") is not True \
             or tasks.get("submit") != "POST /a2a/tasks" \
             or tasks.get("get") != "GET /a2a/tasks/<seq>" \
-            or tasks.get("list") != "GET /a2a/tasks":
+            or tasks.get("list") != "GET /a2a/tasks" \
+            or tasks.get("stream") != "GET /a2a/tasks/<seq>/stream":
         violations.append(
             "card.x-gaia-a2a-tasks: must advertise exactly the "
             f"SI-135 task surface, got {tasks!r}")
