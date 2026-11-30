@@ -1,5 +1,5 @@
 """Gaia A2A Agent Card (SI-129; task surface SI-135; task
-stream SI-139).
+stream SI-139; task execution SI-143).
 
 An A2A-style Agent Card for the Gaia node, in the shape the A2A
 protocol publishes at ``/.well-known/agent-card.json``: name,
@@ -49,7 +49,10 @@ Gaia agent exists, where its HTTP service lives (``url``),
 exactly which registered tools it can price through its gate,
 and submit/query single-intent tasks through the SI-135
 endpoints — which journal and price every submission through
-the existing gate path and execute nothing themselves.
+the existing gate path and execute nothing themselves — and,
+since SI-143, execute an admitted task through the explicit
+execute act (POST /a2a/tasks/<seq>/execute), which drains it
+through the existing queue/drain machinery.
 
 The card also carries no authentication claim: the Gaia service
 has no auth (see :data:`A2A_SCOPE_LABEL` and the service's
@@ -93,9 +96,11 @@ A2A_SCOPE_LABEL = (
     "discovery, and task submission + query endpoints exist on "
     "the service (POST /a2a/tasks, GET /a2a/tasks/<seq>, "
     "GET /a2a/tasks — see x-gaia-a2a-tasks): one tool intent "
-    "per task, gated and journaled before anything runs, and "
-    "this surface executes nothing itself (an ADMIT rests "
-    "queued for the existing queue/drain machinery). SI-139 "
+    "per task, gated and journaled before anything runs; "
+    "submission itself executes nothing (an ADMIT rests "
+    "queued until the explicit SI-143 execute act — POST "
+    "/a2a/tasks/<seq>/execute — drains it through the "
+    "existing queue/drain machinery). SI-139 "
     "adds Gaia-native streaming of a task's state transitions "
     "(GET /a2a/tasks/<seq>/stream, SSE over the SI-47 spine, "
     "derived from the journal) — real and end-to-end, but NOT "
@@ -113,6 +118,7 @@ A2A_SCOPE_LABEL = (
 A2A_TASKS = {
     "supported": True,
     "submit": "POST /a2a/tasks",
+    "execute": "POST /a2a/tasks/<seq>/execute",
     "get": "GET /a2a/tasks/<seq>",
     "list": "GET /a2a/tasks",
     "stream": "GET /a2a/tasks/<seq>/stream",
@@ -146,6 +152,10 @@ SERVICE_ENDPOINTS = {
         "(SI-135): gated and journaled through the existing "
         "path, never executed by this surface; returns the "
         "task handle, verdict, and folded state"),
+    "POST /a2a/tasks/<seq>/execute": (
+        "the explicit execute act (SI-143): drain that one "
+        "task through the existing Q-1 Drainer — only the "
+        "journaled ADMIT intent executes, exactly once"),
     "GET /a2a/tasks/<seq>": (
         "one A2A task's current folded state (SI-135)"),
     "GET /a2a/tasks": (
