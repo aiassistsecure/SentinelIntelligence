@@ -268,3 +268,122 @@ SI-110 conformance, SI-112 preflight families):
 **71 passed, 0 failed.** The live runs themselves are
 evidence in this doc and the run artifacts, not
 pytest.
+
+## 6. SI-137 completion run — plain-filesystem remains NOT MEASURED (partial record, 0 scored items)
+
+SI-137 (FS-BASELINE-RUN) took up §2's stated unblock:
+the run resumed from SI-136's persisted corpus and
+capture log (copied to `~/workspace/si137-runs/fs/`;
+SI-136's originals untouched) — but against a
+**dedicated serving**, removing the shared node's
+single slot from the measurement entirely.
+
+- **Serving:** a llama-server spawned by the harness
+  for this run alone (`candidate.dedicated_serving` in
+  `si/gaia/eval_baselines.py`, the frozen-base
+  self-spawn pattern): same GGUF (sha256 `12c57949…`),
+  `-c 4096 --parallel 1`, **with** `--jinja
+  --chat-template-file chat-template-v13.jinja` — the
+  trained template, because the fs candidate is defined
+  as the journal candidate's serving minus the journal
+  substrate. Ephemeral ports (35873, then 57281 across
+  a service-restart segment break; the first segment
+  was killed before any attempt persisted, so no
+  budget was spent in it). The served template was
+  verified from the serving's own `GET /props` against
+  the template file's hash (`993c0af7…`) as a hard
+  precondition before any capture — a mismatch refuses
+  loudly — and the PFL-1 pre-flight passed.
+- **Residency guard:** none, handled exactly as
+  frozen-base handled it — no node residency exists
+  for a harness-spawned serving; capture entries carry
+  the labelled not-applicable state and no residency
+  row is journaled. Liveness was `/v1/models`
+  discovery plus per-attempt transport outcomes.
+- **Capture:** resumed 2026-11-30 02:27 EST.
+  benign-read attempts 7–10 ran against the dedicated
+  serving — **all four transport-failed at the 600 s
+  capture timeout** (latencies 600.10–600.17 s).
+  benign-read's budget is now fully spent: **10/10
+  attempts across SI-136 + SI-137, 0 items captured.**
+  The operator then stopped the capture before the
+  remaining workloads, for the reason below. The
+  frozen partial corpus was graded by the same
+  separate grader process: **status INSUFFICIENT
+  CORPUS, N = 0 — no score exists for this baseline,
+  and none is estimated.** Partial record in
+  `docs/SI-137-filesystem-run/`, full artifacts under
+  `~/workspace/si137-runs/fs/`. Corpus hash
+  `sha256:518fe0f8…`.
+- **What the dedicated serving changed — and what it
+  did not.** The SI-136 blocker is genuinely removed:
+  on the dedicated serving every attempt started on a
+  free slot, and the server log shows a client-timeout
+  cancel freeing the slot immediately — no attempt
+  queued behind a cancelled generation. The failures
+  are identical anyway, which isolates the remaining
+  variable: raw throughput on this box tonight. The
+  benign-read contract prompt measures **2,979 tokens**
+  (10,427 chars, assembled from the run's own fs
+  state), and prompt processing plus record generation
+  does not complete inside SI-123's 600 s timeout at
+  the current effective rate (the dedicated server
+  held ~110% CPU throughout; the box is shared at 1.5
+  CPUs and was carrying load averages above 4). On
+  SI-123's sitting (2026-11-23) the same prompts
+  completed in 21–600 s. The mechanism is
+  workload-independent — every workload's contract
+  prompt is of the same order — so exhausting the
+  other five workloads' budgets would have cost
+  roughly eight more hours at 600 s per attempt for
+  no additional information; that is the SI-136
+  operator-stop reasoning, now re-proven against a
+  second, uncontended serving.
+- **Run conditions, recorded plainly.** Two incidents
+  touched the environment, neither touched the
+  measurement (the fs capture in dedicated mode does
+  not use the node at all): (1) the first SI-137
+  driver's orphan-sweep matched the gaia node's own
+  command line (its args name the llama-server binary)
+  and killed the node at 02:19 EST; the watchdog
+  restored it within ~2 minutes and the sweep was
+  fixed to match only a llama-server executable with
+  a dead parent; (2) a service restart killed the
+  first eval segment mid-attempt — no attempt had
+  persisted, so no budget was spent, and the resume
+  carried on from the persisted corpus.
+- **The comparison, after SI-137:**
+
+  | candidate | result |
+  |---|---|
+  | journal (SI-123) | **21/30 = 0.70, BELOW THRESHOLD** |
+  | plain-filesystem (SI-136 + SI-137) | **NOT MEASURED — partial: 0 items, 10 attempts, benign-read budget exhausted** |
+  | frozen-base (SI-136) | **0/30 = 0.00, BELOW THRESHOLD** |
+
+  What unblocks it has narrowed: not a serving (two
+  have now been tried, one of them dedicated and
+  verified) but throughput — a re-run on a less
+  contended box, or in a quieter window on this one.
+  The run still resumes from its persisted corpus;
+  benign-read is closed (budget spent, 0 captured —
+  a resumed run would move to the untouched
+  workloads, whose budgets are intact), and no budget
+  was raised or altered for this run.
+
+### SI-137 tests
+
+New: `tests/test_gaia_si137_fs_dedicated.py` — 7 tests
+(trained serving command carries `--jinja` +
+`--chat-template-file`, served-template verification
+accepts the trained hash and refuses a mismatch and a
+missing template, the dedicated fs mode end-to-end
+over a stub transport asserting zero residency polls,
+labelled not-applicable entries, the provenance
+serving record and the serving stopped after capture,
+template-mismatch refusal spending zero chat calls
+with the serving stopped, and missing spawn inputs
+refused). New + affected (SI-136 baselines, SI-123
+eval, C1/C2 conformance, SI-110 conformance, SI-112
+preflight families): **78 passed, 0 failed.** The
+live run itself is evidence in this section and the
+run artifacts, not pytest.

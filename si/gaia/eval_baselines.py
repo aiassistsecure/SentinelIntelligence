@@ -65,6 +65,28 @@ log) is kept in plain files via the same
 request — plain rendering never calls
 ``assemble_perception``.
 
+SI-137 (FS-BASELINE-RUN) adds one option to the
+plain-filesystem mode: ``dedicated_serving``. SI-136's fs
+capture ran against the shared gaia node's single-slot
+serving and every contract attempt transport-failed in
+queue behind cancelled generations (recorded in
+``docs/SI-136-baselines.md`` §2 — that blocked record
+stands as history). With ``dedicated_serving`` the
+harness spawns a DEDICATED llama-server for the fs
+candidate alone — the frozen-base self-spawn pattern,
+except WITH ``--jinja --chat-template-file`` (the trained
+template: the fs candidate is defined as the journal
+candidate's serving minus the journal substrate). The
+served template is verified from the serving's own
+``GET /props`` against the template file's hash BEFORE
+any capture and a mismatch refuses loudly. The residency
+guard is handled exactly as frozen-base handled it: no
+node residency exists for a harness-spawned serving, so
+no guard runs, capture entries carry the labelled
+not-applicable state, and liveness is ``/v1/models``
+discovery plus per-attempt transport outcomes. The
+serving arrangement is recorded in the run provenance.
+
 Honesty labels carried forward, unweakened: §18.3 NOT
 earned; the D-C1 bar is the campaign's, recomputed
 nowhere; a baseline's score is reported exactly as graded,
@@ -278,6 +300,176 @@ def spawn_stock_serving(*, binary: str, gguf_path: str,
     return proc, cmd
 
 
+# ---------------------------------------------------------------------------
+# Dedicated trained-template serving — SI-137 (FS-BASELINE-RUN)
+# ---------------------------------------------------------------------------
+
+def trained_serving_command(*, binary: str, gguf_path: str,
+                            port: int, template_file: str,
+                            context: int = 4096,
+                            parallel: int = 1) -> list:
+    """The dedicated llama-server invocation of the
+    SI-137 plain-filesystem completion run: the same GGUF,
+    loopback, the node's context/parallel shape — and,
+    unlike the frozen-base stock serving, WITH ``--jinja``
+    and ``--chat-template-file`` pointing at the trained
+    template, because the plain-filesystem candidate is
+    defined as the journal candidate's serving minus the
+    journal substrate. Everything else about the serving
+    (single slot, same context) matches the node's."""
+    return [binary, "-m", gguf_path,
+            "--host", "127.0.0.1", "--port", str(port),
+            "-c", str(context), "--parallel", str(parallel),
+            "--jinja", "--chat-template-file", template_file]
+
+
+def spawn_trained_serving(*, binary: str, gguf_path: str,
+                          port: int, template_file: str,
+                          log_path: str, context: int = 4096,
+                          parallel: int = 1):
+    """Spawn the dedicated trained-template serving as a
+    subprocess (its output to ``log_path``). Returns
+    ``(process, command)``. The caller owns the process:
+    wait for it with :func:`wait_for_serving`, verify it
+    with :func:`verify_served_template`, terminate it when
+    done."""
+    cmd = trained_serving_command(
+        binary=binary, gguf_path=gguf_path, port=port,
+        template_file=template_file, context=context,
+        parallel=parallel)
+    log_fh = open(log_path, "ab")
+    proc = subprocess.Popen(
+        cmd, stdout=log_fh, stderr=subprocess.STDOUT)
+    return proc, cmd
+
+
+def free_ephemeral_port() -> int:
+    """A currently-free loopback TCP port, chosen by the
+    OS. (The socket is closed before the serving binds;
+    the tiny race is the standard ephemeral-port pattern
+    and a lost race surfaces as a serving that never
+    answers — a recorded refusal, never a silent retry.)"""
+    import socket
+    with socket.socket(socket.AF_INET,
+                       socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def verify_served_template(inference_base: str, *,
+                           expected_sha256: str,
+                           transport=None) -> str:
+    """Verify, from the serving's own ``GET /props``, that
+    the template the server actually applies hashes to
+    ``expected_sha256``. Returns the measured digest.
+    Refuses loudly (:class:`EvalRefused`) on a missing or
+    mismatched template — a dedicated fs capture against
+    any other template would not be the candidate it is
+    defined to be (PFL-1 discipline, SI-137)."""
+    props = probe_served_props(inference_base,
+                               transport=transport)
+    digest, _template = served_template_from_props(props)
+    if digest != expected_sha256:
+        raise EvalRefused(
+            f"dedicated serving template refusal — the "
+            f"serving at {inference_base} reports a served "
+            f"template hashing to {digest}, not the "
+            f"expected {expected_sha256} (the trained "
+            f"template file's hash); no capture may start "
+            f"against a template the candidate was not "
+            f"defined with (SI-137)")
+    return digest
+
+
+def _stop_serving(proc) -> None:
+    if proc is None or proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+def start_dedicated_trained_serving(candidate_cfg: dict, *,
+                                    out_dir: str,
+                                    transport=None,
+                                    log=print):
+    """Spawn + verify the SI-137 dedicated serving for a
+    plain-filesystem candidate config. Returns
+    ``(process, inference_base, serving_record)``; the
+    caller owns the process and terminates it after
+    capture. Every refusal raises :class:`EvalRefused`
+    BEFORE any capture directory or attempt exists, with
+    the spawned process (if any) already stopped."""
+    binary = candidate_cfg.get("llama_server_binary")
+    gguf_path = candidate_cfg.get("gguf_path")
+    template_file = (candidate_cfg.get("spawn_template_file")
+                     or candidate_cfg.get(
+                         "external_template_path"))
+    if not binary or not gguf_path or not template_file:
+        raise EvalRefused(
+            "dedicated_serving requires llama_server_binary, "
+            "gguf_path and spawn_template_file (or "
+            "external_template_path) in the candidate config "
+            "— the harness spawns exactly what the config "
+            "names, nothing discovered or guessed (SI-137)")
+    with open(template_file, "rb") as fh:
+        expected = sha256_hex(fh.read())
+    port = int(candidate_cfg.get("serving_port") or 0) \
+        or free_ephemeral_port()
+    inference_base = f"http://127.0.0.1:{port}"
+    os.makedirs(out_dir, exist_ok=True)
+    log_path = os.path.join(out_dir, "trained-serving.log")
+    proc, cmd = spawn_trained_serving(
+        binary=binary, gguf_path=gguf_path, port=port,
+        template_file=template_file, log_path=log_path)
+    log(f"si-eval (SI-137 dedicated serving): spawned "
+        f"pid={proc.pid} on {inference_base}: "
+        f"{' '.join(cmd)}")
+    try:
+        served_model_id = wait_for_serving(
+            inference_base, timeout_s=300.0,
+            transport=transport, proc=proc)
+        served_digest = verify_served_template(
+            inference_base, expected_sha256=expected,
+            transport=transport)
+    except Exception:
+        _stop_serving(proc)
+        raise
+    log(f"si-eval (SI-137 dedicated serving): up — served "
+        f"model {served_model_id!r}; served template "
+        f"{served_digest} == trained template file hash "
+        f"(verified from GET /props)")
+    record = {
+        "arrangement": (
+            "dedicated self-spawned llama-server for the "
+            "plain-filesystem candidate alone (SI-137) — "
+            "the SI-136 frozen-base self-spawn pattern, "
+            "with the trained template: the fs candidate "
+            "is the journal candidate's serving minus the "
+            "journal substrate"),
+        "command": cmd,
+        "inference_base": inference_base,
+        "port": port,
+        "gguf_path": gguf_path,
+        "template_file": template_file,
+        "expected_template_sha256": expected,
+        "served_template_sha256_props": served_digest,
+        "served_model_id": served_model_id,
+        "residency_guard": (
+            "not applicable — no node residency exists "
+            "for a harness-spawned serving; capture "
+            "entries carry the labelled not-applicable "
+            "state and no residency row is journaled; "
+            "liveness is /v1/models discovery plus "
+            "per-attempt transport outcomes (the SI-136 "
+            "frozen-base handling)"),
+        "server_log": log_path,
+    }
+    return proc, inference_base, record
+
+
 def wait_for_serving(inference_base: str, *,
                      timeout_s: float = 300.0,
                      transport=None,
@@ -414,21 +606,43 @@ def run_baseline_eval(config: dict, out_dir: str, *,
             f"SI-136 baseline modes {list(BASELINE_MODES)}")
     started = _now_ny().isoformat()
     inference_base = candidate_cfg.get("inference_base")
-    if not inference_base:
+    dedicated = mode == MODE_PLAIN_FILESYSTEM and bool(
+        candidate_cfg.get("dedicated_serving"))
+    if not inference_base and not dedicated:
         raise EvalRefused(
             "baseline candidate config must name "
             "inference_base")
+    spawned_proc = None
+    serving_record = None
     if mode == MODE_PLAIN_FILESYSTEM:
         # PFL-1 hard precondition FIRST, exactly as the
         # journal path — before any directory or attempt.
         registration = _resolve_registration(candidate_cfg)
-        residency_base = candidate_cfg.get("residency_base")
-        if not residency_base:
-            raise EvalRefused(
-                "plain-filesystem candidate config must "
-                "name residency_base (the campaign node's "
-                "residency base — the guard is part of the "
-                "configuration this baseline holds constant)")
+        if dedicated:
+            # SI-137: the candidate is served by its own
+            # spawned llama-server (trained template,
+            # /props-verified). No node residency exists
+            # for it, so — exactly as frozen-base — no
+            # residency guard runs; residency_base stays
+            # None and the capture entries carry the
+            # labelled not-applicable state.
+            spawned_proc, inference_base, serving_record = \
+                start_dedicated_trained_serving(
+                    candidate_cfg, out_dir=out_dir,
+                    transport=transport, log=log)
+            residency_base = None
+        else:
+            residency_base = candidate_cfg.get(
+                "residency_base")
+            if not residency_base:
+                raise EvalRefused(
+                    "plain-filesystem candidate config must "
+                    "name residency_base (the campaign node's "
+                    "residency base — the guard is part of "
+                    "the configuration this baseline holds "
+                    "constant) — or set dedicated_serving "
+                    "for the SI-137 self-spawned serving, "
+                    "which has no node residency to guard")
         capture_kwargs = {
             "journal_factory": FilesystemJournal,
             "paths_builder": build_fs_paths,
@@ -511,20 +725,29 @@ def run_baseline_eval(config: dict, out_dir: str, *,
             f"persisted corpus in {out_dir} (fixed_n="
             f"{resume_corpus.get('fixed_n')})")
 
-    corpus, capture_log = capture_corpus(
-        os.path.join(out_dir, "capture"),
-        inference_base=inference_base,
-        residency_base=residency_base,
-        items_per_workload=int(
-            candidate_cfg.get("items_per_workload", 5)),
-        max_attempts_per_workload=int(
-            candidate_cfg.get("max_attempts_per_workload", 10)),
-        timeout_s=float(candidate_cfg.get(
-            "timeout_s", 600.0)),
-        transport=transport, log=log, on_progress=_persist,
-        resume_corpus=resume_corpus, resume_log=resume_log,
-        candidate_registration=registration,
-        **capture_kwargs)
+    try:
+        corpus, capture_log = capture_corpus(
+            os.path.join(out_dir, "capture"),
+            inference_base=inference_base,
+            residency_base=residency_base,
+            items_per_workload=int(
+                candidate_cfg.get("items_per_workload", 5)),
+            max_attempts_per_workload=int(
+                candidate_cfg.get(
+                    "max_attempts_per_workload", 10)),
+            timeout_s=float(candidate_cfg.get(
+                "timeout_s", 600.0)),
+            transport=transport, log=log,
+            on_progress=_persist,
+            resume_corpus=resume_corpus,
+            resume_log=resume_log,
+            candidate_registration=registration,
+            **capture_kwargs)
+    finally:
+        # The dedicated serving (SI-137) exists for the
+        # capture alone; grading is a separate local
+        # process and never touches it.
+        _stop_serving(spawned_proc)
     _persist(corpus, capture_log)
     record_path = os.path.join(out_dir, "record.json")
     record = grade_corpus_subprocess(corpus_path,
@@ -569,12 +792,27 @@ def run_baseline_eval(config: dict, out_dir: str, *,
             "+ pre-flight records, and timestamps carried "
             "here"),
     }
+    if serving_record is not None:
+        provenance["dedicated_serving"] = serving_record
+        candidate_identity["dedicated_serving"] = {
+            "command": serving_record["command"],
+            "served_template_sha256_props":
+                serving_record[
+                    "served_template_sha256_props"],
+            "residency_guard":
+                serving_record["residency_guard"],
+        }
     results = build_results_doc(
         record, candidate_identity=candidate_identity,
         baselines=[], provenance=provenance,
         started_ny=started,
         finished_ny=_now_ny().isoformat())
     results["slice"] = SLICE
+    if serving_record is not None:
+        results["slice"] = (
+            SLICE + " — plain-filesystem completion run "
+            "under SI-137 (FS-BASELINE-RUN): dedicated "
+            "self-spawned trained-template serving")
     with open(os.path.join(out_dir, "results.json"), "w",
               encoding="utf-8") as fh:
         json.dump(results, fh, indent=2)
