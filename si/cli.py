@@ -20,8 +20,8 @@
     si gaia-resume <path> [--drain] [--json]  (SI-131: RESUME-1 resume-from-journal — a fresh process folds the bundle's journal and reports exactly where work stopped (tip, chain, per-task queued/claimed/executed/terminal); with --drain it continues draining the journal's own queue through the existing Drainer. Single-node, same bundle — not cross-machine, not a fleet)
     si gaia-cost <path> [--json]  (SI-134: COST-1 cost accounting from the journal — a read-only rollup in the units the journal actually carries: intent/verdict/outcome counts per task, per tool, and in total, executor wall time from genuine tool_result records, gateway-reported tokens and client-observed latency from gaia_proposal_response records. Quantities the journal does not record — money first among them — are named NOT RECORDED, never estimated. Not billing, not pricing, not a budget system)
     si gaia-mcp <path>  (SI-121: MCP-1 Gaia MCP server — stdio JSON-RPC, stdlib only; two read-only tools plus gaia_submit_intent in escalate-only shadow form: verdict journaled, never executed)
-    si gaia-mcp-call [<path>] --command CMD [--server-arg A]... [--list] [--tool T] [--args JSON] [--reason R]  (SI-132: MCP-CLIENT-1 Gaia MCP client — stdio JSON-RPC, stdlib only; --list discovers an external server's tools; a governed call journals the invocation as an mcp.call intent priced by the real gate and does NOT call the server: verdict journaled, never executed by the call itself)
-    si gaia-mcp-exec <path> <intent_seq> --command CMD [--server-arg A]... --operator NAME  (SI-138: MCP-EXEC-1 governed MCP execution — an explicit operator act that executes ONE journaled mcp.call intent exactly once over the SI-132 transport, only under a journaled admit-after-review resolution (SI-92/SI-113); tool and arguments are read from the journal (no --tool/--args flags exist); the server command is operator-supplied config, checked against the journaled server label; the outcome is journaled as a tool_result)
+    si gaia-mcp-call [<path>] (--command CMD [--server-arg A]... | --url URL) [--list] [--tool T] [--args JSON] [--reason R]  (SI-132: MCP-CLIENT-1 Gaia MCP client — stdio JSON-RPC, stdlib only; SI-140: --url selects the HTTP/SSE transport instead of --command; --list discovers an external server's tools; a governed call journals the invocation as an mcp.call intent priced by the real gate and does NOT call the server: verdict journaled, never executed by the call itself)
+    si gaia-mcp-exec <path> <intent_seq> (--command CMD [--server-arg A]... | --url URL) --operator NAME  (SI-138: MCP-EXEC-1 governed MCP execution — an explicit operator act that executes ONE journaled mcp.call intent exactly once over the SI-132 stdio transport or the SI-140 HTTP/SSE transport, only under a journaled admit-after-review resolution (SI-92/SI-113); tool and arguments are read from the journal (no --tool/--args flags exist); the server command/URL is operator-supplied config, checked against the journaled server label; the outcome is journaled as a tool_result)
     si gaia-backend-probe [--url URL] [--model M] [--timeout S] [--json]  (SI-133: BACKEND-1 backend adapter probe — resolves the ONE backend config surface (argument > SI_GAIA_BACKEND_* env > default http://127.0.0.1:11434/v1) and probes the configured OpenAI-compatible endpoint via GET /models; the API key value is never printed, only whether the named env var is set)
     si gaia-export <path> [--from SEQ] [--to SEQ] [--out FILE]  (SI-122: EXPORT-1 verifiable run export — one self-contained file carrying a journal window plus the chain data to re-verify it offline; strictly read-only on the bundle)
     si gaia-verify-export <file>  (SI-122: EXPORT-1 offline verifier — recomputes the journal hash chain over an export file alone, no bundle opened; exit non-zero on any mismatch)
@@ -782,7 +782,8 @@ def cmd_gaia_mcp(args) -> int:
 def cmd_gaia_mcp_call(args) -> int:
     """`si gaia-mcp-call` (SI-132, MCP-CLIENT-1): the Gaia
     MCP client — connect to one external MCP server over
-    stdio (stdlib only), discover its tools (--list), or
+    stdio (stdlib only) or, with --url, over HTTP/SSE
+    (SI-140), discover its tools (--list), or
     make one GOVERNED call against a bundle: the invocation
     is journaled as an mcp.call tool intent and priced by
     the real gate before any outcome, through the existing
@@ -800,11 +801,12 @@ def cmd_gaia_mcp_exec(args) -> int:
     """`si gaia-mcp-exec` (SI-138, MCP-EXEC-1): the governed
     MCP execution act — an explicit operator act that
     executes ONE journaled mcp.call intent (SI-132) exactly
-    once over the SI-132 stdio transport, only under a
+    once over the SI-132 stdio transport or the SI-140
+    HTTP/SSE transport (--url), only under a
     journaled admit-after-review resolution (SI-92/SI-113).
     The tool and its arguments are read from the journal —
     this command has no --tool/--args flags; the server
-    command is operator-supplied config (the journal holds
+    command/URL is operator-supplied config (the journal holds
     only the server label, checked against the handshake).
     The implementation lives in si.gaia.mcp_exec; this is
     its wiring."""
@@ -1539,9 +1541,17 @@ def build_parser() -> argparse.ArgumentParser:
                              "journaled with the intent "
                              "(default: the server's own "
                              "serverInfo name)")
-    pgmcpc.add_argument("--command", required=True,
-                        help="the external server's executable "
-                             "(operator-supplied config)")
+    _mcpc_transport = pgmcpc.add_mutually_exclusive_group(
+        required=True)
+    _mcpc_transport.add_argument(
+        "--command",
+        help="the external server's executable "
+             "(operator-supplied config; stdio transport)")
+    _mcpc_transport.add_argument(
+        "--url", default=None,
+        help="the external server's MCP endpoint URL "
+             "(operator-supplied config; SI-140 HTTP/SSE "
+             "transport — http or https, no userinfo)")
     pgmcpc.add_argument("--server-arg", action="append",
                         default=[], metavar="ARG",
                         help="one argument word for the server "
@@ -1624,10 +1634,19 @@ def build_parser() -> argparse.ArgumentParser:
                             "with the intent (default: read the "
                             "label from the journal and check "
                             "the handshake against it)")
-    pgmcp.add_argument("--command", required=True,
-                       help="the external server's executable "
-                            "(operator-supplied config — the "
-                            "journal does not hold it)")
+    _mcp_transport = pgmcp.add_mutually_exclusive_group(
+        required=True)
+    _mcp_transport.add_argument(
+        "--command",
+        help="the external server's executable "
+             "(operator-supplied config — the "
+             "journal does not hold it; stdio transport)")
+    _mcp_transport.add_argument(
+        "--url", default=None,
+        help="the external server's MCP endpoint URL "
+             "(operator-supplied config — the journal "
+             "does not hold it; SI-140 HTTP/SSE transport, "
+             "http or https, no userinfo)")
     pgmcp.add_argument("--server-arg", action="append",
                        default=[], metavar="ARG",
                        help="one argument word for the server "

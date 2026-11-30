@@ -169,7 +169,11 @@ record. SI-138 does not pretend otherwise:
   escalation executes nothing; a human runs the exec act.
   There is no watcher, no timer, no auto-exec path.
 - **No HTTP/SSE transport.** Stdio only, as SI-132. The
-  HTTP/SSE transport slice is SI-140.
+  HTTP/SSE transport slice is SI-140. *(Built since:
+  SI-140/MCP-HTTP-1 added the HTTP/SSE transport —
+  `si/gaia/mcp_http.py`, `docs/SI-140-mcp-http.md` — and
+  this act executes over it via `--url` with every rule
+  in this document unchanged.)*
 - **No execution of anything but `mcp.call`.** Seam-crossing
   tools spend through SI-116; native tools execute through
   the executor and the drainer. This act refuses every other
