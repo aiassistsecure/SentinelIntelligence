@@ -82,13 +82,29 @@ admission and never automatic.**
   this act. There is no watcher, no timer, no auto-exec.
 
 Trust model and limits, stated once and carried on every
-report: loopback/local stdio servers only, the SI-132
-posture; the operator resolution is the authorization;
+report: the operator resolution is the authorization;
 results are provenance-tagged observations — data, never
 instructions. NOT built here: automatic execution on
-resolution, HTTP/SSE transports (SI-140), sampling/roots/
-elicitation, and any execution of a non-``mcp.call`` intent
-(this act refuses every other tool).
+resolution, sampling/roots/elicitation, and any execution
+of a non-``mcp.call`` intent (this act refuses every other
+tool).
+
+SI-140 update: this act also executes over the HTTP/SSE
+transport (:mod:`si.gaia.mcp_http`) when the operator
+supplies ``--url`` instead of ``--command``. Every rule
+above is unchanged — verification completes before any
+server is contacted on either transport, the tool and
+arguments still come only from the journal, the attempt
+still spends the one shot, and pre-call failures still
+spend nothing. The identity honesty changes only in what
+the operator-supplied config is: a URL instead of a
+command. The journal still holds only the server label,
+checked against the handshake-resolved identity; plain
+http provides no transport authentication, and https adds
+only Python's default TLS certificate/hostname
+verification for the URL's hostname — neither proves the
+server is the one priced beyond the label check (see
+:mod:`si.gaia.mcp_http`).
 
 Usage (wired into the main CLI as ``si gaia-mcp-exec``)::
 
@@ -96,8 +112,12 @@ Usage (wired into the main CLI as ``si gaia-mcp-exec``)::
         admit-after-review --operator NAME   # SI-113, first
     si gaia-mcp-exec <bundle> <intent_seq> --command CMD \
         [--server-arg A]... --operator NAME [--json]
+    si gaia-mcp-exec <bundle> <intent_seq> --url URL \
+        --operator NAME [--json]           # SI-140 HTTP/SSE
 
-CPU only; no network; no secrets.
+CPU only; the stdio transport uses no network, the HTTP
+transport talks only to the operator-supplied URL; no
+secrets.
 """
 from __future__ import annotations
 
@@ -117,7 +137,8 @@ MCP_EXEC_LABEL: str = (
     "governed MCP execution after operator resolution "
     "(SI-138/MCP-EXEC-1): an explicit operator act executes "
     "one journaled mcp.call intent exactly once over the "
-    "SI-132 stdio transport, only under a journaled "
+    "SI-132 stdio transport or the SI-140 HTTP/SSE "
+    "transport, only under a journaled "
     "admit-after-review resolution (SI-92/SI-113); the tool "
     "and arguments are read from the journal, never from "
     "the act's input; the server command is operator-"
@@ -361,19 +382,25 @@ def _record_mcp_outcome(journal, manifest, bundle_dir, state,
 # ---------------------------------------------------------------------------
 
 def execute_resolved_mcp_call(bundle_dir: str, intent_seq: int,
-                              *, command, operator: str,
+                              *, command=None, operator: str,
                               server_name: str | None = None,
                               timeout: float = DEFAULT_TIMEOUT_S,
                               task_seq=None,
-                              client_factory=None) -> dict:
+                              client_factory=None,
+                              url: str | None = None) -> dict:
     """Execute one resolved governed MCP call — exactly once.
 
     An explicit operator act (the SI-116 spend shape): fold-
     verify the intent (see :func:`_verify_executable` — a
     verification refusal raises ValueError, journals NOTHING,
     and no server is contacted), connect to the operator-
-    supplied server ``command`` over the SI-132 transport,
-    check the handshake-resolved identity against the
+    supplied server ``command`` over the SI-132 stdio
+    transport — or, with ``url`` (SI-140), to the operator-
+    supplied endpoint over HTTP/SSE; exactly one of
+    ``command`` / ``url`` must be given when no
+    ``client_factory`` is injected, and giving both or
+    neither refuses after verification, before any server
+    is contacted — check the handshake-resolved identity against the
     journaled server label and the journaled tool against the
     server's discovered tools (a mismatch refuses before any
     ``tools/call``, journaling nothing), then perform exactly
@@ -397,8 +424,6 @@ def execute_resolved_mcp_call(bundle_dir: str, intent_seq: int,
             "(the executor of a resolved escalation is "
             "recorded; an anonymous execution is refused, "
             "nothing journaled, server not contacted)")
-    if client_factory is None:
-        client_factory = McpClient
     with _EXEC_LOCK:
         from si.bundle import load_bundle
         from si.journal import open_journal
@@ -423,12 +448,44 @@ def execute_resolved_mcp_call(bundle_dir: str, intent_seq: int,
                     f"must name the server the gate priced "
                     f"(nothing journaled, server not "
                     f"contacted)")
+            # Select the transport AFTER verification, so a
+            # transport-config refusal also contacts no
+            # server and journals nothing. Exactly one
+            # operator-supplied endpoint: a stdio command
+            # (SI-132) or an HTTP/SSE URL (SI-140).
+            if client_factory is not None:
+                if url is not None:
+                    raise ValueError(
+                        "url and an injected client_factory "
+                        "name two different transports: supply "
+                        "exactly one (nothing journaled, "
+                        "server not contacted)")
+                client_cm = client_factory(
+                    command, timeout=timeout)
+                transport_name = "stdio"
+            elif url is not None and command is not None:
+                raise ValueError(
+                    "--url and --command name two different "
+                    "transports: supply exactly one (nothing "
+                    "journaled, server not contacted)")
+            elif url is not None:
+                from si.gaia.mcp_http import McpHttpClient
+                client_cm = McpHttpClient(url, timeout=timeout)
+                transport_name = "http-sse"
+            elif command is not None:
+                client_cm = McpClient(command, timeout=timeout)
+                transport_name = "stdio"
+            else:
+                raise ValueError(
+                    "an MCP execution needs exactly one "
+                    "operator-supplied server endpoint: "
+                    "--command (stdio) or --url (HTTP/SSE) "
+                    "(nothing journaled, server not contacted)")
             # Connect WITHOUT a requested name: the server's
             # own handshake resolves its identity, and that —
             # not the operator's say-so — is compared with
             # the journaled label.
-            with client_factory(
-                    command, timeout=timeout) as client:
+            with client_cm as client:
                 if client.server_name != invocation["server"]:
                     raise ValueError(
                         f"the connected server identifies as "
@@ -491,6 +548,8 @@ def execute_resolved_mcp_call(bundle_dir: str, intent_seq: int,
                     "execution": MCP_EXECUTION_LABEL,
                     "server": invocation["server"],
                     "server_identity": client.server_name,
+                    "transport": transport_name,
+                    "server_url": getattr(client, "url", None),
                     "mcp_tool": invocation["tool"],
                     "arguments": dict(invocation["arguments"]),
                     "is_error": bool(
@@ -532,6 +591,8 @@ def execute_resolved_mcp_call(bundle_dir: str, intent_seq: int,
                     "execution": MCP_EXECUTION_LABEL,
                     "server": invocation["server"],
                     "server_identity": client.server_name,
+                    "transport": transport_name,
+                    "server_url": getattr(client, "url", None),
                     "mcp_tool": invocation["tool"],
                     "arguments": dict(invocation["arguments"]),
                     "is_error": None,
@@ -556,11 +617,22 @@ def execute_resolved_mcp_call(bundle_dir: str, intent_seq: int,
                 "operator": operator,
                 "server": invocation["server"],
                 "server_identity": client.server_name,
-                "server_binding": "operator-supplied command "
-                                  "(--command); the journal "
-                                  "holds only the server label, "
-                                  "checked against the "
-                                  "handshake-resolved identity",
+                "transport": transport_name,
+                "server_url": getattr(client, "url", None),
+                "server_binding": (
+                    "operator-supplied URL (--url); the "
+                    "journal holds only the server label, "
+                    "checked against the handshake-resolved "
+                    "identity; plain http provides no "
+                    "transport authentication and https adds "
+                    "only TLS certificate/hostname "
+                    "verification for the URL's hostname"
+                    if transport_name == "http-sse" else
+                    "operator-supplied command "
+                    "(--command); the journal "
+                    "holds only the server label, "
+                    "checked against the "
+                    "handshake-resolved identity"),
                 "tool": invocation["tool"],
                 "arguments": dict(invocation["arguments"]),
                 "outcome_seq": row.get("seq") if row else None,
@@ -592,7 +664,20 @@ def execute(args) -> int:
     --tool / --args flags: the invocation is read from the
     journal, so there is nothing here to substitute."""
     try:
-        argv = _server_argv(args)
+        url = getattr(args, "url", None)
+        if url:
+            if getattr(args, "command", None):
+                raise ValueError(
+                    "--url and --command name two different "
+                    "transports: supply exactly one")
+            if list(getattr(args, "server_arg", None) or []):
+                raise ValueError(
+                    "--server-arg belongs to the stdio "
+                    "--command transport and cannot accompany "
+                    "--url")
+            argv = None
+        else:
+            argv = _server_argv(args)
         if not args.operator:
             raise ValueError(
                 "--operator is required (the executor of a "
@@ -601,7 +686,7 @@ def execute(args) -> int:
         report = execute_resolved_mcp_call(
             args.path, args.intent_seq, command=argv,
             operator=args.operator, server_name=args.server,
-            timeout=args.timeout)
+            timeout=args.timeout, url=url)
         if args.json:
             print(json.dumps(report, indent=2, default=str))
         else:
@@ -641,7 +726,11 @@ def build_parser() -> argparse.ArgumentParser:
                     "execution. The server command is "
                     "operator-supplied config (the journal "
                     "holds only the server label, checked "
-                    "against the handshake-resolved identity).")
+                    "against the handshake-resolved identity). "
+                    "SI-140: --url selects the HTTP/SSE "
+                    "transport instead, with the same rules "
+                    "and the identity limits stated in "
+                    "si.gaia.mcp_http.")
     parser.add_argument("path",
                         help="bundle directory (the bundle the "
                              "governed call was journaled in)")
@@ -656,10 +745,19 @@ def build_parser() -> argparse.ArgumentParser:
                              "with the intent (default: read the "
                              "label from the journal and check "
                              "the handshake against it)")
-    parser.add_argument("--command", required=True,
-                        help="the external server's executable "
-                             "(operator-supplied config — the "
-                             "journal does not hold it)")
+    transport = parser.add_mutually_exclusive_group(
+        required=True)
+    transport.add_argument(
+        "--command",
+        help="the external server's executable "
+             "(operator-supplied config — the "
+             "journal does not hold it; stdio transport)")
+    transport.add_argument(
+        "--url", default=None,
+        help="the external server's MCP endpoint URL "
+             "(operator-supplied config — the journal "
+             "does not hold it; SI-140 HTTP/SSE transport, "
+             "http or https, no userinfo)")
     parser.add_argument("--server-arg", action="append",
                         default=[], metavar="ARG",
                         help="one argument word for the "

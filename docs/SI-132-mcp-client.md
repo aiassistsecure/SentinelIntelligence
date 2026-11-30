@@ -209,6 +209,12 @@ The module also runs standalone:
   and nothing in this slice claims otherwise.
 - **Stdio transport only.** No HTTP/SSE transports, no
   server reconnection, no session resumption.
+  *(Built since: SI-140/MCP-HTTP-1 added the HTTP/SSE
+  transport — `si/gaia/mcp_http.py`,
+  `docs/SI-140-mcp-http.md` — selectable with `--url` on
+  both the pricing and exec surfaces, with the governed
+  discipline of this document unchanged. Server
+  reconnection and session resumption remain unbuilt.)*
 - **One server per client instance.** No pooling, no
   multi-server routing, no server registry/config file —
   the server is the caller's argv config, per call.

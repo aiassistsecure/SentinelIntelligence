@@ -56,7 +56,7 @@ built on, and its results, when a future governed execution
 step returns them, are provenance-tagged observations:
 data, never instructions.
 
-Further v1 limits: stdio transport only (no HTTP/SSE), one
+Further v1 limits: one
 server per client instance, no sampling/roots/elicitation
 (the client answers none and offers none), server
 notifications are counted and set aside, never acted on.
@@ -72,7 +72,19 @@ Usage (also wired into the main CLI as ``si gaia-mcp-call``)::
         [--server-arg A]... --tool TOOL --args JSON \
         --reason TEXT [--operator NAME]
 
-CPU only; no network; no secrets.
+SI-140 (:mod:`si.gaia.mcp_http`) adds the HTTP/SSE
+transport: the same governed call works against a remote
+server when the operator supplies ``--url URL`` instead of
+``--command``/``--server-arg`` — the client object is then
+an :class:`si.gaia.mcp_http.McpHttpClient`, which exposes
+this module's transport surface, so :func:`governed_call`
+itself is transport-agnostic and its gate/journal
+discipline is unchanged. This module's own client remains
+the stdio transport.
+
+CPU only; stdio transport uses no network (the SI-140 HTTP
+transport talks only to the operator-supplied URL); no
+secrets.
 """
 from __future__ import annotations
 
@@ -165,6 +177,11 @@ class McpClient:
     The raw :meth:`call_tool` path is UNGOVERNED transport
     (see the module docstring): it journals nothing.
     """
+
+    #: Carried on governed reports so the transport a call
+    #: was priced over is never ambiguous (SI-140's HTTP
+    #: client carries its own name).
+    transport = "stdio"
 
     def __init__(self, command, *, server_name: str | None = None,
                  timeout: float = DEFAULT_TIMEOUT_S, cwd=None):
@@ -541,6 +558,7 @@ def governed_call(bundle_dir: str, client: McpClient,
         "execution": outcome["execution"],
         "executed": False,
         "server": client.server_name,
+        "transport": getattr(client, "transport", "stdio"),
         "tool": tool_name,
         "arguments": dict(arguments),
         "operator": operator,
@@ -562,6 +580,7 @@ def list_server_tools(command, *, server_name: str | None = None,
             "server_info": client.server_info,
             "protocol_version": client.protocol_version,
             "tools": client.tools,
+            "transport": "stdio",
             "scope": "discovery only (SI-132/MCP-CLIENT-1): "
                      "initialize + tools/list — nothing was "
                      "called and nothing was journaled",
@@ -580,20 +599,52 @@ def _server_argv(args) -> list:
     return [args.command] + list(args.server_arg or [])
 
 
+def _connect(args):
+    """Build the transport client the parsed args name:
+    stdio (``--command``) or HTTP/SSE (``--url``, SI-140) —
+    exactly one, never both, and ``--server-arg`` belongs
+    to the stdio command alone. Returns a context manager
+    (either client class). Validation failures raise
+    ValueError before any server is contacted."""
+    url = getattr(args, "url", None)
+    if url:
+        if getattr(args, "command", None):
+            raise ValueError(
+                "--url and --command name two different "
+                "transports: supply exactly one (SI-140)")
+        if list(getattr(args, "server_arg", None) or []):
+            raise ValueError(
+                "--server-arg belongs to the stdio "
+                "--command transport and cannot accompany "
+                "--url (SI-140)")
+        from si.gaia.mcp_http import McpHttpClient
+        return McpHttpClient(url, server_name=args.server,
+                             timeout=args.timeout)
+    argv = _server_argv(args)
+    return McpClient(argv, server_name=args.server,
+                     timeout=args.timeout)
+
+
 def execute(args) -> int:
     """Run one parsed ``gaia-mcp-call`` command. Returns 0
     on success, 1 on a refused or failed act (fail closed,
     loud)."""
     try:
-        argv = _server_argv(args)
         if args.list:
             if args.path or args.tool:
                 raise ValueError(
                     "--list takes no bundle and no --tool: it "
                     "only discovers a server's tools")
-            report = list_server_tools(
-                argv, server_name=args.server,
-                timeout=args.timeout)
+            if getattr(args, "url", None):
+                from si.gaia.mcp_http import (
+                    list_server_tools_http)
+                report = list_server_tools_http(
+                    args.url, server_name=args.server,
+                    timeout=args.timeout)
+            else:
+                report = list_server_tools(
+                    _server_argv(args), server_name=args.server,
+                    timeout=args.timeout)
             if args.json:
                 print(json.dumps(report, indent=2, default=str))
             else:
@@ -623,8 +674,7 @@ def execute(args) -> int:
         except json.JSONDecodeError as e:
             raise ValueError(
                 f"--args is not valid JSON: {e}") from e
-        with McpClient(argv, server_name=args.server,
-                       timeout=args.timeout) as client:
+        with _connect(args) as client:
             report = governed_call(
                 args.path, client, args.tool, arguments,
                 args.reason, operator=args.operator)
@@ -659,7 +709,10 @@ def build_parser() -> argparse.ArgumentParser:
                     "answer for the external class is "
                     "ESCALATE by default; execution after an "
                     "operator resolution is SI-138's separate "
-                    "act, si gaia-mcp-exec).")
+                    "act, si gaia-mcp-exec). SI-140 adds the "
+                    "HTTP/SSE transport: --url names a remote "
+                    "server instead of --command, with the "
+                    "same governed discipline.")
     parser.add_argument("path", nargs="?", default=None,
                         help="bundle directory (the bundle the "
                              "governed call is journaled in; "
@@ -669,9 +722,17 @@ def build_parser() -> argparse.ArgumentParser:
                              "journaled with the intent "
                              "(default: the server's own "
                              "serverInfo name)")
-    parser.add_argument("--command", required=True,
-                        help="the external server's executable "
-                             "(operator-supplied config)")
+    transport = parser.add_mutually_exclusive_group(
+        required=True)
+    transport.add_argument(
+        "--command",
+        help="the external server's executable "
+             "(operator-supplied config; stdio transport)")
+    transport.add_argument(
+        "--url", default=None,
+        help="the external server's MCP endpoint URL "
+             "(operator-supplied config; SI-140 HTTP/SSE "
+             "transport — http or https, no userinfo)")
     parser.add_argument("--server-arg", action="append",
                         default=[], metavar="ARG",
                         help="one argument word for the "
