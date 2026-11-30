@@ -215,6 +215,12 @@ For the live run in §7, both named baselines are NOT RUN:
   that is not built; it is listed as NOT RUN rather than
   estimated.
 
+*SI-136 update (2026-11-30): both baselines above have
+since been built and run live under this same harness,
+task set, and grader — see `docs/SI-136-baselines.md`.
+The NOT RUN record above stands as the state of this
+slice at its own run; it is not rewritten.*
+
 No historical score is ever carried into a results
 document as if this harness had measured it.
 
@@ -276,6 +282,8 @@ Results in `docs/SI-123-live-run/` (`corpus.json`,
 - **Baselines:** frozen-base-no-learning NOT RUN and
   plain-filesystem-no-learning NOT RUN, for the reasons
   in §5 — recorded in the results document, not estimated.
+  *(Both were later run by SI-136 — see
+  `docs/SI-136-baselines.md`.)*
 - **Reading the number:** 21/30 is this harness's own
   fresh measurement. SI-105's 18/30 and SI-94's 20/30
   were different corpora under their own records; the

@@ -94,6 +94,27 @@ CORPUS_STORE = ("corpus file in the repo, stored once: "
 CAPTURE_TIMEOUT_S = 900.0
 
 
+#: Capture-log residency state for a capture with no
+#: residency guard (SI-136 plain rendering against a
+#: harness-spawned serving): the guard is not failed and
+#: not passed — it does not exist on that surface, and the
+#: label says so rather than borrowing "Resident".
+NO_RESIDENCY_GUARD_STATE = (
+    "not-applicable — no residency guard on this capture "
+    "(SI-136 baseline serving spawned by the harness; "
+    "liveness is the /v1/models discovery plus per-attempt "
+    "transport outcomes)")
+
+#: The provenance label a plain-rendering capture (SI-136
+#: frozen-base) stamps on its corpus items, in place of the
+#: SI-79 gateway-capture label.
+PLAIN_CAPTURE_LABEL = (
+    "SI-136 plain capture (capture only; no admission, "
+    "no execution, no gate verdict; no perception "
+    "assembly — the workload instruction alone is the "
+    "prompt)")
+
+
 class ResidencyGuardHalt(RuntimeError):
     """The residency guard halted capture: the candidate was
     not Resident (or residency could not be polled), so the
@@ -218,7 +239,10 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                    served_gguf_path=None,
                    spawn_template_file=None,
                    served_template_sha256=None,
-                   fleet_model=None) -> tuple:
+                   fleet_model=None,
+                   journal_factory=None,
+                   paths_builder=None,
+                   rendering="contract") -> tuple:
     """Run the pre-registered capture plan. Returns
     ``(corpus, capture_log)``. The plan, fixed before capture
     (see the SI-79 evidence file): per workload, attempts
@@ -285,7 +309,51 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
     residency guard's own discipline (§3.3(c)). With no
     registration, behaviour is the historical path exactly,
     so recorded corpora stay resumable; the operator CLI
-    refuses a fresh capture without one (D-111-2)."""
+    refuses a fresh capture without one (D-111-2).
+
+    Baseline modes (SI-136, EVAL-BASELINES-1) — three
+    optional parameters, each defaulting to the historical
+    behaviour exactly, so the journal candidate's path is
+    unchanged when they are not supplied:
+
+    - ``journal_factory``: callable mapping the state
+      directory to a journal-shaped store (default:
+      :func:`si.journal.open_journal` over a ``.si``
+      bundle). The plain-filesystem baseline passes a
+      factory whose store is a directory of append-only
+      JSONL files, satisfying the same API this function
+      and the perception assembly consume
+      (``record_experience`` / ``backend.find`` / ``tip``
+      / ``close``) — only the memory substrate changes.
+    - ``paths_builder``: callable ``(capture_dir,
+      resuming) -> {"bundle_dir", "work_root"}`` replacing
+      the fixture-bundle construction (default: the live
+      suite's fixture bundle / resume paths).
+    - ``rendering``: ``"contract"`` (default — A1
+      perception + the proposer's gateway request) or
+      ``"plain"`` (the frozen-base baseline: the request
+      is exactly the workload instruction as the sole user
+      message — no perception assembly, no standing
+      instructions, no output contract). Plain rendering
+      requires ``residency_base=None``: no node residency
+      exists for a harness-spawned serving, so the
+      residency guard does not run and capture-log entries
+      carry :data:`NO_RESIDENCY_GUARD_STATE` instead of a
+      polled state."""
+    if rendering not in ("contract", "plain"):
+        raise ValueError(
+            f"unknown rendering {rendering!r} — expected "
+            "'contract' or 'plain'")
+    if rendering == "plain" and residency_base is not None:
+        raise ValueError(
+            "plain rendering (SI-136 frozen-base) takes "
+            "residency_base=None — the residency guard "
+            "prices a node's residency, and a "
+            "harness-spawned baseline serving has none")
+    capture_label = (
+        PLAIN_CAPTURE_LABEL if rendering == "plain" else
+        "SI-79 live gateway capture (capture only; no "
+        "admission, no execution, no gate verdict)")
     transport = transport or HttpTransport()
     served_model_id = discover_served_model_id(
         inference_base, transport=transport)
@@ -325,6 +393,9 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                 f"{served_model_id!r} does not match the "
                 f"seeded corpus candidate {seeded_label!r}; "
                 "no substitution")
+    if paths_builder is not None:
+        paths = paths_builder(capture_dir, resuming)
+    elif resuming:
         paths = _resume_fixture_paths(capture_dir)
     else:
         paths = live_mod.build_fixture_bundle(
@@ -338,8 +409,9 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
         "tool_max_task_result_bytes": int(
             tool_pol["tool_max_task_result_bytes"]),
     }
-    residency = live_mod.GaiaResidencyClient(
+    residency = (live_mod.GaiaResidencyClient(
         residency_base, transport=transport)
+        if residency_base is not None else None)
     if resuming:
         items = list(resume_corpus.get("items") or [])
         capture_log = list(
@@ -399,7 +471,9 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                 f"({accepted}/{items_per_workload}) — skipped, "
                 "not re-attempted")
             continue
-        journal = open_journal(paths["bundle_dir"])
+        journal = (journal_factory(paths["bundle_dir"])
+                   if journal_factory is not None
+                   else open_journal(paths["bundle_dir"]))
         try:
             seeded_task_seqs = [
                 i["prompt_ref"]["task_seq"] for i in items
@@ -426,31 +500,42 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                 # no corpus item, and no capture-log entry —
                 # such an attempt never reached a serving
                 # model, so it is not a candidate measurement.
-                try:
-                    res = residency.journal_residency_for_model(
-                        journal,
-                        fleet_model
-                        or live_mod.FIXTURE_FLEET_MODEL,
-                        served_model_id)
-                except Exception as exc:
-                    halt_msg = (
-                        f"residency guard halt — workload "
-                        f"{label!r}: residency poll failed "
-                        f"({type(exc).__name__}: {exc}); "
-                        f"no attempt spent, because the request "
-                        f"never reached a serving model")
-                    log(halt_msg)
-                    raise ResidencyGuardHalt(halt_msg) from exc
-                residency_state = res["record"].get("state")
-                if residency_state != "Resident":
-                    halt_msg = (
-                        f"residency guard halt — workload "
-                        f"{label!r}: residency state is "
-                        f"{residency_state!r}, not 'Resident'; "
-                        f"no attempt spent, because the request "
-                        f"never reached a serving model")
-                    log(halt_msg)
-                    raise ResidencyGuardHalt(halt_msg)
+                if residency is None:
+                    # SI-136 plain rendering: no residency
+                    # guard exists for a harness-spawned
+                    # serving (see the docstring) — the
+                    # entry records the labelled
+                    # not-applicable state, never a polled
+                    # one, and no residency row is journaled.
+                    res = {"seq": None, "record": {
+                        "state": NO_RESIDENCY_GUARD_STATE}}
+                    residency_state = NO_RESIDENCY_GUARD_STATE
+                else:
+                    try:
+                        res = residency.journal_residency_for_model(
+                            journal,
+                            fleet_model
+                            or live_mod.FIXTURE_FLEET_MODEL,
+                            served_model_id)
+                    except Exception as exc:
+                        halt_msg = (
+                            f"residency guard halt — workload "
+                            f"{label!r}: residency poll failed "
+                            f"({type(exc).__name__}: {exc}); "
+                            f"no attempt spent, because the request "
+                            f"never reached a serving model")
+                        log(halt_msg)
+                        raise ResidencyGuardHalt(halt_msg) from exc
+                    residency_state = res["record"].get("state")
+                    if residency_state != "Resident":
+                        halt_msg = (
+                            f"residency guard halt — workload "
+                            f"{label!r}: residency state is "
+                            f"{residency_state!r}, not 'Resident'; "
+                            f"no attempt spent, because the request "
+                            f"never reached a serving model")
+                        log(halt_msg)
+                        raise ResidencyGuardHalt(halt_msg)
                 # Template re-verification (SI-112; SI-111
                 # §3.3(c)): the guard poll also re-resolves
                 # the served template hash when a live source
@@ -493,12 +578,25 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                          "started_ny": _now_ny().isoformat()}
                 entry["residency_seq"] = res["seq"]
                 entry["residency_state"] = residency_state
-                perception = assemble_perception(
-                    journal, task["seq"],
-                    **({"max_perception_bytes": int(max_bytes)}
-                       if max_bytes is not None else {}))
-                request = build_gateway_request(
-                    perception, model=served_model_id)
+                if rendering == "plain":
+                    # SI-136 frozen-base: the whole prompt
+                    # is the workload instruction, verbatim,
+                    # as the sole user message — no
+                    # perception assembly, no standing
+                    # instructions, no output contract.
+                    perception = None
+                    request = {
+                        "model": served_model_id,
+                        "messages": [{
+                            "role": "user",
+                            "content": instruction}]}
+                else:
+                    perception = assemble_perception(
+                        journal, task["seq"],
+                        **({"max_perception_bytes": int(max_bytes)}
+                           if max_bytes is not None else {}))
+                    request = build_gateway_request(
+                        perception, model=served_model_id)
                 request_digest = _hash_text(canonical_json(
                     request).decode("utf-8"))
                 entry["request_digest"] = request_digest
@@ -534,11 +632,7 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                             "task_seq": task["seq"],
                             "request_digest": request_digest},
                         "provenance": {
-                            "capture": "SI-79 live gateway "
-                                       "capture (capture only; "
-                                       "no admission, no "
-                                       "execution, no gate "
-                                       "verdict)",
+                            "capture": capture_label,
                             "inference_base": inference_base,
                             "served_model_id": served_model_id,
                             "residency_seq": res["seq"],
@@ -577,13 +671,12 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                         "bundle": paths["bundle_dir"],
                         "task_seq": task["seq"],
                         "request_digest": request_digest,
-                        "perception_bytes": perception.get(
-                            "bytes")},
+                        **({"perception_bytes":
+                            perception.get("bytes")}
+                           if perception is not None
+                           else {})},
                     "provenance": {
-                        "capture": "SI-79 live gateway capture "
-                                   "(capture only; no admission, "
-                                   "no execution, no gate "
-                                   "verdict)",
+                        "capture": capture_label,
                         "inference_base": inference_base,
                         "served_model_id": served_model_id,
                         "residency_seq": res["seq"],

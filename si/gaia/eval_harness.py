@@ -62,6 +62,15 @@ document as **NOT RUN** with its reason — a historical score
 (e.g. SI-94's 20/30, SI-105's 18/30) is NEVER carried over
 as if this harness had measured it.
 
+SI-136 candidate modes: ``candidate.mode`` may name
+``"plain-filesystem"`` or ``"frozen-base"`` — the two
+baselines SI-123 recorded NOT RUN, built in
+:mod:`si.gaia.eval_baselines`. Such configs dispatch to
+that module's runner, which shares this harness's task
+set, grader process, and results assembly; the results
+document records the mode. No mode (or ``"journal"``) is
+this module's original path, unchanged.
+
 Config (JSON)::
 
     {"candidate": {"inference_base": "http://127.0.0.1:PORT",
@@ -470,6 +479,18 @@ def run_eval(config: dict, out_dir: str, *, transport=None,
     writes ``corpus.json``, ``record.json``,
     ``results.json`` and ``summary.md`` under ``out_dir``."""
     candidate_cfg = config.get("candidate") or {}
+    # SI-136 candidate-mode seam: a config naming a
+    # baseline mode routes to the baseline runner (same
+    # task set, same grader, same results assembly — only
+    # the capture mode differs, and the results document
+    # records the mode). No mode (or "journal") is the
+    # SI-123 path below, unchanged.
+    mode = candidate_cfg.get("mode") or "journal"
+    if mode != "journal":
+        from si.gaia.eval_baselines import \
+            run_baseline_eval
+        return run_baseline_eval(
+            config, out_dir, transport=transport, log=log)
     fixture = bool(candidate_cfg.get("fixture"))
     started = _now_ny().isoformat()
     if fixture:
@@ -545,6 +566,7 @@ def run_eval(config: dict, out_dir: str, *, transport=None,
                  "its score measures the pipeline only)"
                  if fixture else
                  "served candidate, as discovered"),
+        "mode": "journal",
         "inference_base": inference_base,
         "residency_base": residency_base,
         "gguf_path": candidate_cfg.get("gguf_path"),
