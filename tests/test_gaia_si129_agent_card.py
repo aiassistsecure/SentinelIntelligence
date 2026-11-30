@@ -1,16 +1,24 @@
-"""SI-129: the Gaia A2A Agent Card — discovery only, registry-true.
+"""SI-129: the Gaia A2A Agent Card — registry-true.
+
+(SI-135 updated the card's scope claim: task submission +
+query endpoints now exist behind it, so the card advertises
+exactly that surface in ``x-gaia-a2a-tasks``; the SI-135
+round-trips live in test_gaia_si135_a2a_tasks.py. The A2A
+capability fields stay all-false — no streaming / push /
+state-history exists.)
 
 Coverage:
 
-- the card validates against SI-129's own claimed fields
-  (``validate_agent_card`` returns no violations);
+- the card validates against SI-129/SI-135's own claimed
+  fields (``validate_agent_card`` returns no violations);
 - skills match the live registry 1:1 — ids, descriptions, and
   the embedded ``x-gaia-tool`` records — so the test fails if
   the registry and the card ever drift;
 - capabilities are exactly the honest all-false set (no A2A
   streaming / push / state-history is claimed, because no A2A
-  JSON-RPC task endpoint exists), the discovery-only label is
-  present, and no skill is invented beyond the registry;
+  JSON-RPC method exists), the SI-135 scope label and task
+  surface are present and exact, and no skill is invented
+  beyond the registry;
 - the version is pinned against pyproject's project version;
 - the CLI path (``si gaia-agent-card``) emits the same card,
   honours ``--url`` / ``--out``;
@@ -64,9 +72,16 @@ def test_capabilities_are_honest_all_false():
         "pushNotifications": False,
         "stateTransitionHistory": False,
     }
-    assert "DISCOVERY ONLY" in card["x-gaia-discovery-only"]
-    assert "not implemented" in card["x-gaia-discovery-only"] or \
-        "No A2A JSON-RPC" in card["x-gaia-discovery-only"]
+    # SI-135: the scope label names the task surface that now
+    # exists, and still disclaims JSON-RPC methods and spec
+    # compliance; the task surface itself is advertised exactly.
+    assert "A2A TASKS (SI-135)" in card["x-gaia-a2a-scope"]
+    assert "No A2A JSON-RPC" in card["x-gaia-a2a-scope"]
+    assert "no spec compliance is claimed" in card["x-gaia-a2a-scope"]
+    assert card["x-gaia-a2a-tasks"]["supported"] is True
+    assert card["x-gaia-a2a-tasks"]["submit"] == "POST /a2a/tasks"
+    assert card["x-gaia-a2a-tasks"]["get"] == "GET /a2a/tasks/<seq>"
+    assert card["x-gaia-a2a-tasks"]["list"] == "GET /a2a/tasks"
     # No auth scheme is claimed: none exists on the service.
     assert card["authentication"] == {"schemes": []}
     # The SSE spine is described as Gaia-native, not A2A streaming.

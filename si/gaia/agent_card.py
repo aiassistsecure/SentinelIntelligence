@@ -1,4 +1,4 @@
-"""Gaia A2A Agent Card (SI-129): discovery-only well-known document.
+"""Gaia A2A Agent Card (SI-129; task surface SI-135).
 
 An A2A-style Agent Card for the Gaia node, in the shape the A2A
 protocol publishes at ``/.well-known/agent-card.json``: name,
@@ -11,11 +11,20 @@ contains no hand-written skill list. If the registry gains or
 loses a tool, the card changes with it, and the SI-129 tests pin
 that equality so the card and the registry cannot drift apart.
 
-**Honest scope — DISCOVERY ONLY.** No A2A JSON-RPC task endpoints
-exist in this codebase: there is no ``tasks/send``, no
-``tasks/sendSubscribe``, no ``tasks/get`` / ``tasks/cancel``, and
-no push-notification endpoint. Accordingly the card's
-``capabilities`` are all ``false``:
+**Honest scope — discovery plus the SI-135 task surface.**
+SI-129 shipped this card discovery-only. SI-135 adds real task
+endpoints on the same service (``POST /a2a/tasks``,
+``GET /a2a/tasks/<seq>``, ``GET /a2a/tasks`` —
+:mod:`si.gaia.a2a_tasks`), and the card now says exactly that,
+in ``x-gaia-a2a-tasks`` (``supported: true``, the endpoint
+strings pinned by the tests) and ``x-gaia-a2a-scope``. A2A here
+means agent-to-agent in the plain sense: **no A2A JSON-RPC
+methods exist** (no ``tasks/send``, no ``tasks/sendSubscribe``,
+no ``tasks/get`` / ``tasks/cancel``, no push-notification
+endpoint) and **no spec compliance is claimed**. The A2A
+``capabilities`` fields therefore remain all ``false`` — they
+are about streaming, push, and state-transition history, none
+of which the task surface adds:
 
 - ``streaming: false`` — A2A streaming (JSON-RPC
   ``tasks/sendSubscribe``) is not implemented. Gaia *does* have a
@@ -30,16 +39,15 @@ no push-notification endpoint. Accordingly the card's
   /tasks/<seq>`` on the Gaia service, are a Gaia-native surface,
   not an A2A one, and are listed as such.)
 
-What a client *can* do with this card today: discover that the
-Gaia agent exists, where its Gaia-native HTTP service lives
-(``url``), and exactly which registered tools it can price
-through its gate — no more. Actual work submission today goes
-through the Gaia-native surfaces named in
-``x-gaia-service-endpoints`` (``POST /tasks`` on ``si gaia-serve``,
-or the SI-121 MCP server over stdio), never through A2A.
+What a client can do with this card today: discover that the
+Gaia agent exists, where its HTTP service lives (``url``),
+exactly which registered tools it can price through its gate,
+and submit/query single-intent tasks through the SI-135
+endpoints — which journal and price every submission through
+the existing gate path and execute nothing themselves.
 
 The card also carries no authentication claim: the Gaia service
-has no auth (see :data:`DISCOVERY_ONLY_LABEL` and the service's
+has no auth (see :data:`A2A_SCOPE_LABEL` and the service's
 own ``NO_AUTH_LABEL`` discipline) — ``authentication.schemes``
 is therefore the empty list, stated, not omitted.
 
@@ -51,6 +59,7 @@ from __future__ import annotations
 
 import json
 
+from si.gaia.a2a_tasks import A2A_TASKS_LABEL
 from si.gaia.registry import REGISTRY
 
 #: The well-known path the card is served at on the Gaia service.
@@ -74,13 +83,31 @@ PROVIDER = {
 }
 
 #: The honest scope label, carried on the card itself.
-DISCOVERY_ONLY_LABEL = (
-    "DISCOVERY ONLY (SI-129): this card describes the Gaia agent "
-    "for discovery. No A2A JSON-RPC task endpoints are implemented "
-    "(no tasks/send, tasks/sendSubscribe, tasks/get or "
-    "tasks/cancel, and no push notifications), so no A2A task "
-    "execution is claimed. Work submission today uses the "
-    "Gaia-native surfaces in x-gaia-service-endpoints.")
+A2A_SCOPE_LABEL = (
+    "A2A TASKS (SI-135): this card describes the Gaia agent for "
+    "discovery, and task submission + query endpoints exist on "
+    "the service (POST /a2a/tasks, GET /a2a/tasks/<seq>, "
+    "GET /a2a/tasks — see x-gaia-a2a-tasks): one tool intent "
+    "per task, gated and journaled before anything runs, and "
+    "this surface executes nothing itself (an ADMIT rests "
+    "queued for the existing queue/drain machinery). No A2A "
+    "JSON-RPC methods are implemented (no tasks/send, "
+    "tasks/sendSubscribe, tasks/get or tasks/cancel, and no "
+    "push notifications) and no spec compliance is claimed — "
+    "A2A here means agent-to-agent in the plain sense, with "
+    "the spec's task-state vocabulary borrowed and mapped "
+    "onto folded journal states.")
+
+#: The SI-135 task surface, as advertised on the card. The
+#: endpoint strings are pinned by the SI-135 tests against the
+#: routes the service actually serves over HTTP.
+A2A_TASKS = {
+    "supported": True,
+    "submit": "POST /a2a/tasks",
+    "get": "GET /a2a/tasks/<seq>",
+    "list": "GET /a2a/tasks",
+    "label": A2A_TASKS_LABEL,
+}
 
 #: The SSE event spine, described only as it actually exists.
 SSE_EVENTS_LABEL = (
@@ -99,7 +126,16 @@ SERVICE_ENDPOINTS = {
     "GET /": "Gaia service description + honesty labels",
     "GET /health": "bundle id, current head, service labels",
     "GET /.well-known/agent-card.json": (
-        "this Agent Card (SI-129, discovery only)"),
+        "this Agent Card (SI-129; task surface SI-135)"),
+    "POST /a2a/tasks": (
+        "submit one tool intent as an A2A-style task "
+        "(SI-135): gated and journaled through the existing "
+        "path, never executed by this surface; returns the "
+        "task handle, verdict, and folded state"),
+    "GET /a2a/tasks/<seq>": (
+        "one A2A task's current folded state (SI-135)"),
+    "GET /a2a/tasks": (
+        "every journaled task's folded state (SI-135)"),
     "POST /tasks": (
         "submit one task (scripted intents) through the B-3 "
         "machinery; returns the result with its journal-"
@@ -152,8 +188,9 @@ def build_agent_card(base_url: str | None = None) -> dict:
             "a gated, journaled tool-use agent. Every tool intent "
             "is priced by the SI gate against the bundle policy "
             "and journaled in the NEDB journal before it runs; "
-            "work is returned with its provenance trail. This "
-            "card is discovery only — see x-gaia-discovery-only."),
+            "work is returned with its provenance trail. Task "
+            "submission and query endpoints exist behind this "
+            "card — see x-gaia-a2a-tasks and x-gaia-a2a-scope."),
         "url": url,
         "provider": dict(PROVIDER),
         "version": AGENT_CARD_VERSION,
@@ -169,7 +206,8 @@ def build_agent_card(base_url: str | None = None) -> dict:
         "defaultInputModes": ["application/json"],
         "defaultOutputModes": ["application/json"],
         "skills": [_skill_for(spec) for spec in REGISTRY.values()],
-        "x-gaia-discovery-only": DISCOVERY_ONLY_LABEL,
+        "x-gaia-a2a-scope": A2A_SCOPE_LABEL,
+        "x-gaia-a2a-tasks": dict(A2A_TASKS),
         "x-gaia-sse-events": SSE_EVENTS_LABEL,
         "x-gaia-service-endpoints": dict(SERVICE_ENDPOINTS),
         "x-gaia-auth": (
@@ -181,14 +219,18 @@ def build_agent_card(base_url: str | None = None) -> dict:
 
 
 def validate_agent_card(card) -> list:
-    """Itemised violations of ``card`` against what SI-129 claims.
+    """Itemised violations of ``card`` against what SI-129 /
+    SI-135 claim.
 
-    Empty list = the card is well-formed for this slice: the
-    required A2A fields are present and typed, capabilities are
-    exactly the honest all-false set, and the skills match the
-    live registry 1:1 (ids, descriptions, and the embedded
+    Empty list = the card is well-formed for these slices: the
+    required A2A fields are present and typed, the A2A
+    capabilities are exactly the honest all-false set (no
+    streaming / push / state-history exists), the SI-135 task
+    surface is advertised exactly as implemented
+    (``x-gaia-a2a-tasks``), and the skills match the live
+    registry 1:1 (ids, descriptions, and the embedded
     ``x-gaia-tool`` records). This is the check the tests pin;
-    it validates SI-129's own claims, not the full A2A spec.
+    it validates SI's own claims, not the full A2A spec.
     """
     violations: list = []
     if not isinstance(card, dict):
@@ -247,11 +289,20 @@ def validate_agent_card(card) -> list:
             violations.append(
                 f"card.skills[{name}]: description does not "
                 "match the live registry description")
-    if "DISCOVERY ONLY" not in str(
-            card.get("x-gaia-discovery-only", "")):
+    if "A2A TASKS (SI-135)" not in str(
+            card.get("x-gaia-a2a-scope", "")):
         violations.append(
-            "card.x-gaia-discovery-only: honest discovery-only "
-            "label missing")
+            "card.x-gaia-a2a-scope: honest SI-135 scope label "
+            "missing")
+    tasks = card.get("x-gaia-a2a-tasks")
+    if not isinstance(tasks, dict) \
+            or tasks.get("supported") is not True \
+            or tasks.get("submit") != "POST /a2a/tasks" \
+            or tasks.get("get") != "GET /a2a/tasks/<seq>" \
+            or tasks.get("list") != "GET /a2a/tasks":
+        violations.append(
+            "card.x-gaia-a2a-tasks: must advertise exactly the "
+            f"SI-135 task surface, got {tasks!r}")
     return violations
 
 
@@ -276,7 +327,7 @@ def execute(args) -> int:
         with open(out, "w", encoding="utf-8") as fh:
             fh.write(text)
         print(f"wrote Agent Card ({len(card['skills'])} skills, "
-              f"discovery only) to {out}")
+              f"SI-135 task surface) to {out}")
     else:
         print(text, end="")
     return 0

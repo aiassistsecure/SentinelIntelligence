@@ -1,5 +1,15 @@
 # SI-129 — A2A Agent Card for the Gaia node
 
+> **SI-135 update (2026-11-29):** the discovery-only scope
+> recorded below was true when SI-129 shipped. SI-135 added
+> task submission + query endpoints behind this card
+> (`POST /a2a/tasks`, `GET /a2a/tasks/<seq>`, `GET /a2a/tasks`),
+> and the card now advertises exactly that surface
+> (`x-gaia-a2a-tasks`, `x-gaia-a2a-scope`) while its A2A
+> capability fields stay all-false. See
+> `docs/SI-135-a2a-tasks.md`. The rest of this document stands
+> as the SI-129 record.
+
 Packaging item (c) from the SI-128 comparison follow-on: SI-128
 recorded "No A2A support yet — no Agent Card". This slice adds
 the Agent Card, and only the Agent Card.
