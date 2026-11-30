@@ -1462,6 +1462,12 @@ def build_parser() -> argparse.ArgumentParser:
     pgcost.add_argument("path", help="bundle directory")
     pgcost.add_argument("--json", action="store_true",
                         help="print the report as JSON")
+    pgcost.add_argument("--rates-file", default=None,
+                        metavar="PATH",
+                        help="SI-146: operator-supplied "
+                             "rate-table JSON file (or name "
+                             "it in SI_GAIA_COST_RATES_FILE); "
+                             "no rates are defaulted")
     pgcost.set_defaults(func=cmd_gaia_cost)
 
     pgmcp = sub.add_parser("gaia-mcp", help="SI-121/MCP-1: "

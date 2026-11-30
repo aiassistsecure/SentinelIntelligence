@@ -55,13 +55,41 @@ Usage (also wired into the main CLI as ``si gaia-cost``)::
 
     si gaia-cost <bundle> [--json]
 
+SI-146 (COST-RATES-1) adds one, and only one, way for a
+monetary figure to appear: an **operator-supplied rate
+table**. The operator supplies rates in a JSON file —
+directly with ``--rates-file <path>`` / the ``rates_file``
+argument, or by naming the file in the
+``SI_GAIA_COST_RATES_FILE`` environment variable (explicit
+argument > environment, the BackendConfig resolution
+pattern). There are **no invented or default rates**: this
+module ships no rate, no currency, and no price of any
+kind. Where the supplied table carries a rate for a
+recorded measure, that measure — and only that measure —
+is priced as ``quantity × rate`` and reported per-measure
+under ``monetary_costs``. Where no rate is supplied for a
+measure, its ``monetary_cost`` stays ``null``. Where a
+rated measure was not recorded (quantity ``null``), its
+``monetary_cost`` also stays ``null`` — absent, not zero.
+There is no blanket or total monetary figure: measures
+are never summed into one cost, because rates for
+overlapping measures (e.g. ``total_tokens`` alongside
+``prompt_tokens``) would double-count. A malformed rate
+table fails closed with a clear error and prices nothing.
+With no rate table supplied at all, SI-134 behaviour is
+unchanged: money is named NOT RECORDED and no monetary
+figure is computed. See ``docs/SI-146-cost-rates.md``.
+
 CPU only; no network; no secrets.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
+import os
 import sys
+from dataclasses import dataclass, field
 
 from si.gaia.proposer import (
     ATTEMPT_RECORD_KIND, RESPONSE_RECORD_KIND)
@@ -126,6 +154,15 @@ MEASURES: tuple = (
                "gaia_proposal_response records that recorded "
                "one (client-observed on the single call, as "
                "labelled in the record); null when none did"},
+    {"measure": "monetary_costs (per measure, SI-146)",
+     "source": "the recorded quantity above multiplied by "
+               "the operator-supplied rate for that measure "
+               "alone, from the operator's rate table "
+               "(--rates-file / SI_GAIA_COST_RATES_FILE); "
+               "null for every measure the operator supplied "
+               "no rate for, and null where the quantity "
+               "itself was not recorded; no rate exists in "
+               "this codebase and none is defaulted"},
 )
 
 #: Quantities the journal never carries, named in every
@@ -155,6 +192,191 @@ NOT_RECORDED: tuple = (
               "latency_ms on gaia_proposal_response records; "
               "no server-side generation time is recorded"},
 )
+
+
+# ---------------------------------------------------------------------------
+# SI-146: operator-supplied rate table (no invented defaults)
+# ---------------------------------------------------------------------------
+
+#: Environment variable naming the operator's rate-table
+#: JSON file. It holds a PATH, never rates or secrets
+#: inline (the BackendConfig api_key_env pattern).
+ENV_RATES_FILE: str = "SI_GAIA_COST_RATES_FILE"
+
+#: Measures a rate table may price: exactly the numeric
+#: measures the journal records (see MEASURES above). A
+#: rate naming anything else is malformed and fails closed.
+RATEABLE_MEASURES: tuple = (
+    "prompt_tokens",
+    "completion_tokens",
+    "total_tokens",
+    "model_latency_ms",
+    "execution_wall_time_seconds",
+    "execution_result_bytes",
+)
+
+
+class RateTableError(ValueError):
+    """The operator-supplied rate table is malformed,
+    unreadable, or names something unpriceable. Raised
+    before any pricing happens — fail closed, no silent
+    pricing, no partial pricing from a bad table."""
+
+
+@dataclass(frozen=True)
+class RateTable:
+    """A validated operator-supplied rate table.
+
+    ``rates`` maps a rateable measure name to the operator's
+    rate in ``currency`` units **per single recorded unit**
+    of that measure (per token, per second, per byte, per
+    millisecond, as the measure is recorded). ``source``
+    records where the table came from for the report.
+    There is deliberately no default instance of this class
+    anywhere: a table exists only because an operator
+    supplied one."""
+
+    currency: str
+    rates: dict = field(default_factory=dict)
+    source: str = "argument"
+
+    def rate_for(self, measure: str):
+        """The operator's rate for ``measure``, or ``None``
+        when the table carries no rate for it."""
+        return self.rates.get(measure)
+
+
+def parse_rate_table(data, *, source: str = "argument") -> RateTable:
+    """Validate already-decoded rate-table data and build a
+    :class:`RateTable`. Any defect raises
+    :class:`RateTableError` — nothing is priced from a
+    table that does not validate whole."""
+    if not isinstance(data, dict):
+        raise RateTableError(
+            f"rate table from {source} must be a JSON object "
+            f"with 'currency' and 'rates', got "
+            f"{type(data).__name__}")
+    unknown_keys = sorted(set(data) - {"currency", "rates"})
+    if unknown_keys:
+        raise RateTableError(
+            f"rate table from {source} has unknown top-level "
+            f"key(s) {unknown_keys} — expected only "
+            f"'currency' and 'rates'")
+    currency = data.get("currency")
+    if not isinstance(currency, str) or not currency.strip():
+        raise RateTableError(
+            f"rate table from {source} must name a non-empty "
+            f"'currency' string supplied by the operator — "
+            f"no currency is assumed or defaulted")
+    rates = data.get("rates")
+    if not isinstance(rates, dict):
+        raise RateTableError(
+            f"rate table from {source} must carry a 'rates' "
+            f"object mapping measure names to rates")
+    clean: dict = {}
+    for measure, rate in rates.items():
+        if measure not in RATEABLE_MEASURES:
+            raise RateTableError(
+                f"rate table from {source} names unknown "
+                f"measure {measure!r} — rateable measures are "
+                f"{list(RATEABLE_MEASURES)}")
+        if not _is_number(rate) or not math.isfinite(rate) \
+                or rate < 0:
+            raise RateTableError(
+                f"rate for {measure!r} in rate table from "
+                f"{source} must be a finite, non-negative "
+                f"number, got {rate!r}")
+        clean[measure] = rate
+    return RateTable(currency=currency.strip(), rates=clean,
+                     source=source)
+
+
+def load_rate_table_file(path: str) -> RateTable:
+    """Load and validate the operator's rate-table JSON
+    file at ``path``. A missing, unreadable, or malformed
+    file raises :class:`RateTableError` (fail closed)."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = f.read()
+    except OSError as e:
+        raise RateTableError(
+            f"rate table file {path!r} cannot be read: {e}"
+        ) from e
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise RateTableError(
+            f"rate table file {path!r} is not valid JSON: "
+            f"{e}") from e
+    return parse_rate_table(data, source=f"file:{path}")
+
+
+def resolve_rate_table(rates=None, rates_file=None,
+                       env=None) -> RateTable | None:
+    """Resolve the operator's rate table, or ``None`` when
+    the operator supplied none (the SI-134 not-recorded
+    behaviour then applies unchanged).
+
+    Resolution order, per field following the BackendConfig
+    pattern: an explicit ``rates`` value (a RateTable or a
+    decoded dict) or ``rates_file`` path (argument) wins;
+    otherwise the file named by ``SI_GAIA_COST_RATES_FILE``
+    in the environment is loaded; otherwise ``None``.
+    ``env`` defaults to ``os.environ`` and is injectable
+    for tests. A supplied-but-malformed table raises
+    :class:`RateTableError` — it is never silently ignored
+    in favour of no pricing or of another layer."""
+    if rates is not None:
+        if isinstance(rates, RateTable):
+            return rates
+        return parse_rate_table(rates, source="argument")
+    if rates_file is not None:
+        return load_rate_table_file(rates_file)
+    environ = os.environ if env is None else env
+    env_path = environ.get(ENV_RATES_FILE)
+    if env_path:
+        return load_rate_table_file(env_path)
+    return None
+
+
+def _measure_quantity(bucket: dict, measure: str):
+    """The recorded quantity for a rateable measure in one
+    bucket, or ``None`` when the journal did not record it."""
+    if measure in ("prompt_tokens", "completion_tokens",
+                    "total_tokens"):
+        return bucket["model_calls"][
+            measure]
+    if measure == "model_latency_ms":
+        return bucket["model_calls"]["latency_ms"]
+    return bucket[measure]
+
+
+def price_bucket(bucket: dict, rate_table) -> dict:
+    """Per-measure monetary costs for one bucket.
+
+    Returns ``{measure: {"quantity", "rate", "currency",
+    "monetary_cost"}}`` covering every rateable measure.
+    ``monetary_cost`` is ``quantity × rate`` only where the
+    operator supplied a rate AND the journal recorded the
+    quantity; in every other case it is ``None`` (null) —
+    never zero-filled, never estimated, never blanket-
+    filled from another measure. No total is computed."""
+    priced: dict = {}
+    for measure in RATEABLE_MEASURES:
+        quantity = _measure_quantity(bucket, measure)
+        rate = rate_table.rate_for(measure) \
+            if rate_table is not None else None
+        monetary = quantity * rate \
+            if (rate is not None and quantity is not None) \
+            else None
+        priced[measure] = {
+            "quantity": quantity,
+            "rate": rate,
+            "currency": rate_table.currency
+            if rate_table is not None else None,
+            "monetary_cost": monetary,
+        }
+    return priced
 
 
 def _is_number(value) -> bool:
@@ -207,11 +429,18 @@ def _add_model_measure(model: dict, field: str, value) -> None:
         model[field] = (model[field] or 0) + value
 
 
-def cost_report(journal) -> dict:
+def cost_report(journal, rates=None) -> dict:
     """The cost rollup over an already-open journal: tip,
     chain verification, per-task / per-tool / per-verdict
     counts, the journal-measured quantities with their
     sources, and the not-recorded list.
+
+    ``rates`` is an already-resolved :class:`RateTable`
+    (SI-146) or ``None``. With a table, each bucket gains
+    per-measure ``monetary_costs`` (see :func:`price_bucket`)
+    and the blanket monetary NOT RECORDED entry is replaced
+    by the rate-table record; without one, SI-134 behaviour
+    is unchanged and money stays NOT RECORDED.
 
     The chain result is *reported* here (``chain_verified``);
     the bundle-level entry point (:func:`cost_bundle`)
@@ -366,6 +595,42 @@ def cost_report(journal) -> dict:
          "intents": totals["intents_by_verdict"][verdict]}
         for verdict in sorted(totals["intents_by_verdict"])]
 
+    # -- SI-146: per-measure pricing, only from an operator
+    #    rate table; unrated / unrecorded stays null --
+    rate_table_info = None
+    if rates is not None:
+        for bucket in [totals, *tasks.values(),
+                       *tools.values()]:
+            bucket["monetary_costs"] = price_bucket(
+                bucket, rates)
+        not_recorded = [
+            e for e in not_recorded
+            if e["quantity"] != "monetary_cost"]
+        unrated = [m for m in RATEABLE_MEASURES
+                   if rates.rate_for(m) is None]
+        if unrated:
+            not_recorded.append({
+                "quantity": "monetary_cost_for_unrated_"
+                            "measures",
+                "label": "NOT PRICED — the operator's rate "
+                         "table carries no rate for: "
+                         + ", ".join(unrated)
+                         + "; those measures' monetary_cost "
+                           "stays null (no default rate is "
+                           "invented)"})
+        rate_table_info = {
+            "source": rates.source,
+            "currency": rates.currency,
+            "rates": dict(rates.rates),
+            "rated_measures": sorted(rates.rates),
+            "unrated_measures": unrated,
+        }
+    else:
+        for bucket in [totals, *tasks.values(),
+                       *tools.values()]:
+            bucket["monetary_costs"] = price_bucket(
+                bucket, None)
+
     return {
         "label": COST_LABEL,
         "tip": {"seq": tip_seq, "hash": tip_hash},
@@ -382,6 +647,7 @@ def cost_report(journal) -> dict:
         "unattributed_execution_events": unattributed_events,
         "measures": [dict(entry) for entry in MEASURES],
         "not_recorded": not_recorded,
+        "rate_table": rate_table_info,
     }
 
 
@@ -401,13 +667,21 @@ def _open_read(bundle_dir: str):
     return journal
 
 
-def cost_bundle(bundle_dir: str) -> dict:
+def cost_bundle(bundle_dir: str, rates=None, rates_file=None,
+                env=None) -> dict:
     """Open ``bundle_dir``, verify its chain, and roll up
     what its journal recorded. Writes nothing: no
-    journaling, no re-anchor, no manifest touch."""
+    journaling, no re-anchor, no manifest touch.
+
+    The operator rate table (SI-146) is resolved BEFORE the
+    journal is opened: a malformed table raises
+    :class:`RateTableError` and nothing is priced or folded
+    (fail closed)."""
+    rate_table = resolve_rate_table(
+        rates=rates, rates_file=rates_file, env=env)
     journal = _open_read(bundle_dir)
     try:
-        report = cost_report(journal)
+        report = cost_report(journal, rates=rate_table)
     finally:
         journal.close()
     report["bundle"] = bundle_dir
@@ -449,6 +723,17 @@ def _bucket_lines(bucket: dict, indent: str = "") -> list:
         f"{_fmt(model['latency_ms'])} "
         f"over {model['latency_observations']} response(s)",
     ]
+    priced = bucket.get("monetary_costs") or {}
+    if any(entry.get("rate") is not None
+           for entry in priced.values()):
+        for measure in RATEABLE_MEASURES:
+            entry = priced[measure]
+            lines.append(
+                f"{indent}monetary_cost[{measure}]: "
+                f"{_fmt(entry['monetary_cost'])} "
+                f"{entry['currency'] or ''} "
+                f"(quantity={_fmt(entry['quantity'])} "
+                f"rate={_fmt(entry['rate'])})".rstrip())
     return lines
 
 
@@ -485,6 +770,13 @@ def render_text(report: dict, bundle_dir: str = "-") -> str:
             f"wall_time_seconds="
             f"{_fmt(tool['execution_wall_time_seconds'])} "
             f"outcomes_by_status={tool['outcomes_by_status']}")
+    rate_table = report.get("rate_table")
+    if rate_table is not None:
+        lines.append(
+            f"rate table (operator-supplied, SI-146): "
+            f"source={rate_table['source']} "
+            f"currency={rate_table['currency']} "
+            f"rates={rate_table['rates']}")
     lines.append("not recorded (never estimated):")
     for entry in report["not_recorded"]:
         lines.append(f"  {entry['quantity']}: {entry['label']}")
@@ -500,7 +792,9 @@ def execute(args) -> int:
     success, 1 on a refused rollup (broken chain)."""
     print(f"# {COST_LABEL}")
     try:
-        report = cost_bundle(args.path)
+        report = cost_bundle(
+            args.path,
+            rates_file=getattr(args, "rates_file", None))
     except ValueError as e:
         print(f"si: error: {e}", file=sys.stderr)
         return 1
@@ -525,6 +819,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("path", help="bundle directory")
     parser.add_argument("--json", action="store_true",
                         help="print the report as JSON")
+    parser.add_argument(
+        "--rates-file", default=None, metavar="PATH",
+        help="SI-146: operator-supplied rate-table JSON "
+             "file (or name it in the "
+             "SI_GAIA_COST_RATES_FILE environment variable); "
+             "no rates are defaulted — measures without an "
+             "operator rate stay null")
     return parser
 
 
