@@ -242,7 +242,8 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                    fleet_model=None,
                    journal_factory=None,
                    paths_builder=None,
-                   rendering="contract") -> tuple:
+                   rendering="contract",
+                   chunked_delivery=None) -> tuple:
     """Run the pre-registered capture plan. Returns
     ``(corpus, capture_log)``. The plan, fixed before capture
     (see the SI-79 evidence file): per workload, attempts
@@ -339,7 +340,22 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
       exists for a harness-spawned serving, so the
       residency guard does not run and capture-log entries
       carry :data:`NO_RESIDENCY_GUARD_STATE` instead of a
-      polled state."""
+      polled state.
+    - ``chunked_delivery`` (SI-145, FS-BASELINE-2): a
+      callable ``(transport, url, request, timeout_s) ->
+      (status, raw_body, delivery_record)`` replacing the
+      single POST for contract-rendering attempts. The
+      canonical request is built exactly as without it
+      (and its digest recorded exactly as without it);
+      the callable delivers it in perception chunks and
+      returns the final turn's response, which is then
+      priced exactly as a single-shot response is priced.
+      The delivery record rides on the capture-log entry
+      under ``"chunked_delivery"`` (a failed delivery
+      stamps an attempted/not-completed record instead).
+      Default ``None``: the historical single POST, byte
+      for byte. Contract rendering only — chunking is
+      defined over the canonical request's shape."""
     if rendering not in ("contract", "plain"):
         raise ValueError(
             f"unknown rendering {rendering!r} — expected "
@@ -350,6 +366,12 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
             "residency_base=None — the residency guard "
             "prices a node's residency, and a "
             "harness-spawned baseline serving has none")
+    if chunked_delivery is not None and rendering != "contract":
+        raise ValueError(
+            "chunked delivery (SI-145) is defined over "
+            "the contract rendering's canonical request "
+            "shape — it cannot ride on rendering "
+            f"{rendering!r}")
     capture_label = (
         PLAIN_CAPTURE_LABEL if rendering == "plain" else
         "SI-79 live gateway capture (capture only; no "
@@ -602,11 +624,28 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                 entry["request_digest"] = request_digest
                 started = time.perf_counter()
                 try:
-                    status, raw = transport(
-                        "POST",
-                        inference_base.rstrip("/")
-                        + GATEWAY_CHAT_PATH,
-                        json_body=request, timeout_s=timeout_s)
+                    if chunked_delivery is not None:
+                        # SI-145: the canonical request is
+                        # delivered in perception chunks;
+                        # the returned response is the
+                        # final turn's, priced below exactly
+                        # as a single-shot response is.
+                        status, raw, delivery_record = \
+                            chunked_delivery(
+                                transport,
+                                inference_base.rstrip("/")
+                                + GATEWAY_CHAT_PATH,
+                                request,
+                                timeout_s=timeout_s)
+                        entry["chunked_delivery"] = \
+                            delivery_record
+                    else:
+                        status, raw = transport(
+                            "POST",
+                            inference_base.rstrip("/")
+                            + GATEWAY_CHAT_PATH,
+                            json_body=request,
+                            timeout_s=timeout_s)
                     latency_ms = int(
                         (time.perf_counter() - started) * 1000)
                     body_text = raw.decode(
@@ -617,6 +656,27 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                 except Exception as exc:  # transport failure:
                     # recorded, unscored, never in N (§3.3)
                     entry["outcome"] = "transport-failed"
+                    if chunked_delivery is not None \
+                            and "chunked_delivery" not in entry:
+                        # SI-145: a chunked delivery that
+                        # failed mid-sequence still stamps
+                        # the entry — the series' capture
+                        # entries all carry the key (the
+                        # fresh-instance guard in
+                        # eval_baselines prices exactly
+                        # this), with the failing turn named
+                        # in the entry's detail. (A delivery
+                        # that completed but whose final
+                        # turn returned non-200 keeps its
+                        # full delivery record, set above.)
+                        entry["chunked_delivery"] = {
+                            "attempted": True,
+                            "completed": False,
+                            "note": (
+                                "chunked delivery did not "
+                                "complete — see this entry's "
+                                "detail for the failing turn "
+                                "(SI-145)")}
                     entry["detail"] = (
                         f"{type(exc).__name__}: {exc}")
                     entry["latency_ms"] = int(
