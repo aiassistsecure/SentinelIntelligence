@@ -21,9 +21,21 @@ Surface (localhost by default; see the honesty labels below):
     GET  /.well-known/agent-card.json
                         -> (SI-129) the A2A Agent Card, built per
                            request from the live tool registry;
-                           DISCOVERY ONLY — no A2A JSON-RPC task
-                           endpoints exist and none are claimed
+                           since SI-135 it advertises the task
+                           surface below — no A2A JSON-RPC methods
+                           exist and no spec compliance is claimed
                            (see si.gaia.agent_card)
+    POST /a2a/tasks     -> (SI-135) submit ONE tool intent as an
+                           A2A-style task: validated before
+                           journaling, then gated + journaled
+                           through the existing path and NEVER
+                           executed by this surface (an ADMIT
+                           rests queued for the queue/drain
+                           machinery; ESCALATE rests escalated;
+                           REJECT is 422, verdict visible, the
+                           rejection journaled); GET /a2a/tasks
+                           and GET /a2a/tasks/<seq> read folded
+                           task states back (see si.gaia.a2a_tasks)
     POST /tasks         -> submit one task; 200 returns the task
                            result + provenance trail; 400 returns
                            the validation problems and NOTHING
@@ -167,6 +179,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from si.gaia.a2a_tasks import A2A_TASKS_LABEL
 from si.gaia.events import (
     SSE_FILTER_LABEL,
     SSE_RESUME_LABEL,
@@ -854,10 +867,33 @@ class ServiceState:
             "endpoints": {
                 "GET /health": "bundle id, current head, labels",
                 "GET /.well-known/agent-card.json": (
-                    "the A2A Agent Card (SI-129): discovery only "
-                    "— skills derived 1:1 from the live tool "
-                    "registry; no A2A JSON-RPC task endpoints "
-                    "exist, and the card claims none"),
+                    "the A2A Agent Card (SI-129; task surface "
+                    "SI-135): skills derived 1:1 from the live "
+                    "tool registry; the card advertises exactly "
+                    "the SI-135 task endpoints below — no A2A "
+                    "JSON-RPC methods exist, and no spec "
+                    "compliance is claimed"),
+                "POST /a2a/tasks": (
+                    'submit one tool intent as an A2A-style '
+                    'task (SI-135): {"tool": ..., "args": {...}, '
+                    '"reason": ..., "submitter": ...} -> the '
+                    "task handle (journal task seq), the gate "
+                    "verdict, and the folded state; validated "
+                    "before journaling (a refused submission, "
+                    "400, journals nothing); a gate REJECT is "
+                    "422 with the verdict visible and the "
+                    "rejection journaled; this surface executes "
+                    "nothing — an ADMIT rests queued for the "
+                    "existing queue/drain machinery"),
+                "GET /a2a/tasks/<seq>": (
+                    "one A2A task's current folded state "
+                    "(SI-135): the borrowed-vocabulary state, "
+                    "verdicts, and the task's queue view, folded "
+                    "fresh from the journal (404 when no task "
+                    "entry exists at <seq>)"),
+                "GET /a2a/tasks": (
+                    "every journaled task's folded A2A state "
+                    "(SI-135), in task-seq order"),
                 "POST /tasks": (
                     'submit one task: {"submitter": ..., '
                     '"instruction": ..., "script": [<intent '
@@ -915,6 +951,7 @@ class ServiceState:
             "seam_registry_gap": REGISTRY_GAP_LABEL,
             "seam_label_reconciliation": S5_RECONCILIATION_LABEL,
             "queue_exposure": QUEUE_EXPOSURE_LABEL,
+            "a2a_tasks": A2A_TASKS_LABEL,
             "submitter_identity": SUBMITTER_IDENTITY_LABEL,
             "auth": NO_AUTH_LABEL,
             "gateway_exposure": GATEWAY_EXPOSURE_LABEL,
@@ -1074,8 +1111,9 @@ def make_service_server(bundle_dir: str, host: str = "127.0.0.1",
                 # SI-129: the A2A Agent Card, built per request
                 # from the live registry so it can never go stale
                 # against the code serving it. The advertised
-                # url is this request's own Host. Discovery only:
-                # the card claims no A2A task endpoints.
+                # url is this request's own Host. Since SI-135
+                # the card advertises the /a2a/tasks surface
+                # served below — exactly that, nothing more.
                 from si.gaia.agent_card import build_agent_card
                 host = self.headers.get("Host") or "127.0.0.1:8000"
                 self._send_json(
@@ -1086,6 +1124,37 @@ def make_service_server(bundle_dir: str, host: str = "127.0.0.1",
                 self._send_json(200, state.description())
             elif path in ("/events", "/events/"):
                 self._handle_events()
+            elif path in ("/a2a/tasks", "/a2a/tasks/"):
+                # SI-135: every journaled task's folded A2A
+                # state, folded fresh; a broken chain fails
+                # closed with 500 (the get handler's discipline).
+                from si.gaia.a2a_tasks import list_a2a_tasks
+                try:
+                    out = list_a2a_tasks(state.bundle_dir)
+                except ValueError as e:
+                    self._send_json(500, {"error": str(e)})
+                    return
+                self._send_json(200, out)
+            elif path.startswith("/a2a/tasks/"):
+                # SI-135: one task's current folded A2A state.
+                from si.gaia.a2a_tasks import get_a2a_task
+                raw_seq = path[len("/a2a/tasks/"):].strip("/")
+                try:
+                    task_seq = int(raw_seq)
+                except ValueError:
+                    self._send_json(400, {
+                        "error": f"task seq must be an integer, "
+                                 f"got {path!r}"})
+                    return
+                try:
+                    out = get_a2a_task(state.bundle_dir, task_seq)
+                except KeyError as e:
+                    self._send_json(404, {"error": str(e)})
+                    return
+                except ValueError as e:
+                    self._send_json(500, {"error": str(e)})
+                    return
+                self._send_json(200, out)
             elif path.startswith("/tasks/"):
                 parts = [p for p in
                          path[len("/tasks/"):].split("/") if p]
@@ -1159,11 +1228,56 @@ def make_service_server(bundle_dir: str, host: str = "127.0.0.1",
                 return
             self._send_json(200, out["ack"])
 
+        def _handle_a2a_tasks(self) -> None:
+            """POST /a2a/tasks — the SI-135 task submission.
+
+            Mirrors the /gaia/proposals body discipline exactly.
+            A validation refusal is 400 and journals nothing; a
+            gate REJECT is 422 — the work is refused, the
+            verdict visible, and the rejection itself journaled
+            (gate verdicts always are); ADMIT / ESCALATE return
+            200 with the task resting queued / escalated,
+            unexecuted by this surface.
+            """
+            from si.gaia.a2a_tasks import submit_a2a_task
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > MAX_BODY_BYTES:
+                self._send_json(400, {
+                    "error": f"a2a task body exceeds the "
+                             f"{MAX_BODY_BYTES}-byte cap — a "
+                             "submission is one tool intent, not "
+                             "a data channel; nothing was "
+                             "journaled"})
+                return
+            raw = self.rfile.read(length) if length > 0 else b""
+            try:
+                payload = json.loads(raw.decode("utf-8")) if raw \
+                    else {}
+            except (ValueError, UnicodeDecodeError) as e:
+                self._send_json(400, {
+                    "error": f"invalid JSON body: {e}"})
+                return
+            out = submit_a2a_task(state.bundle_dir, payload,
+                                  policy=state.policy)
+            if out["status"] == "refused":
+                self._send_json(400, out)
+                return
+            if out["status"] == "rejected":
+                self._send_json(422, out)
+                return
+            self._send_json(200, out)
+
         def do_POST(self) -> None:  # noqa: N802 - stdlib name
             path = urlparse(self.path).path
             if path in ("/gaia/proposals",
                         "/gaia/proposals/"):
                 self._handle_proposals()
+                return
+            if path in ("/a2a/tasks", "/a2a/tasks/"):
+                self._handle_a2a_tasks()
                 return
             is_disposition = False
             task_seq = None
@@ -1250,6 +1364,7 @@ def serve_service(bundle_dir: str, host: str = "127.0.0.1",
     print(f"head at startup: {state.startup_head}")
     print(f"listening on http://{actual_host}:{actual_port} "
           f"(GET /health, POST /tasks, POST /gaia/proposals, "
+          f"POST /a2a/tasks, GET /a2a/tasks/<seq>, "
           f"GET /tasks/<seq>, GET /events)")
     print(f"note: {NO_AUTH_LABEL}")
     print(f"note: {GATEWAY_EXPOSURE_LABEL}")
