@@ -45,9 +45,24 @@ This slice closes SI-123's "plain-filesystem baseline:
 NOT RUN" line for the memory-retrieval domain only. It says
 nothing about the SI-123 conformance domain.
 
-Deterministic throughout: no randomness, no network, stdlib
-only, CPU only. Terminology: machine learning infrastructure
-throughout.
+SI-142 (MEMBENCH-PGWIRE) extension: the journal side's
+backend is selectable. SI-130 ran it on the embedded sqlite
+backend (``journal_backend="embedded"``); that remains the
+default and its behaviour is unchanged. With
+``journal_backend="nedb"`` the journal side runs on the REAL
+NEDB engine over pgwire — the same
+:class:`si.backends.nedb.NedbJournalBackend` the rest of the
+runtime dogfoods — against a ``nedbd-v2`` daemon the backend
+autostarts on loopback. Fixture, questions, ranker, and k
+are identical; the ONLY variable is the journal store's
+transport. Every results document names the backend that
+produced it and, for ``nedb``, the pgwire endpoint, database
+name, and daemon version, so an embedded run can never be
+mistaken for a pgwire one.
+
+Deterministic throughout: no randomness, stdlib only, CPU
+only; the ``nedb`` option talks to a loopback daemon only.
+Terminology: machine learning infrastructure throughout.
 """
 from __future__ import annotations
 
@@ -56,6 +71,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -122,10 +138,14 @@ HONESTY = [
 METHODS = {
     "journal": (
         "Sessions are stored in a throwaway .si bundle "
-        "(init_bundle, journal_backend='embedded') via "
-        "journal.record_experience('membench_session', "
-        "{persona, session_index, text}, ''). Retrieval "
-        "fetches every session record with one exact-match "
+        "(init_bundle, journal_backend=<the backend named "
+        "by the results document's journal_backend field: "
+        "'embedded' (sqlite) for the SI-130 run, 'nedb' "
+        "(the real NEDB engine over pgwire) for the SI-142 "
+        "run) via journal.record_experience("
+        "'membench_session', {persona, session_index, "
+        "text}, ''). Retrieval fetches every session "
+        "record with one exact-match "
         "backend.find('experiences', filter={'kind': "
         "'membench_session'}) and ranks the record payloads "
         "with the shared scorer. The bundle is deleted "
@@ -235,28 +255,101 @@ class FilesystemRetriever:
         return False
 
 
+def _nedbd_binary_path() -> str | None:
+    """Resolve the nedbd-v2 binary the same way
+    :class:`si.backends.nedb.NedbJournalBackend` does
+    (NEDB_NEDBD_BIN env, PATH, then the installed ``nedb``
+    wheel), for provenance reporting only."""
+    cand = os.environ.get("NEDB_NEDBD_BIN")
+    if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
+        return cand
+    found = shutil.which("nedbd-v2")
+    if found:
+        return found
+    try:
+        import nedb
+        cand = os.path.join(os.path.dirname(nedb.__file__),
+                            "nedbd-v2")
+        if os.path.isfile(cand):
+            return cand
+    except ImportError:
+        pass
+    return None
+
+
+def _backend_provenance(backend, journal_backend: str) -> dict:
+    """Provenance for the journal backend that actually
+    served a run, read off the live backend object. For
+    ``nedb`` this names the pgwire endpoint, the database,
+    the daemon binary and its self-reported version, and
+    the nedb-engine wheel version — enough for a reader to
+    confirm the measurement really crossed pgwire. A field
+    that cannot be determined is recorded as None, never
+    guessed."""
+    provenance = {
+        "journal_backend": journal_backend,
+        "backend_class": type(backend).__name__,
+    }
+    if journal_backend == "nedb":
+        provenance["transport"] = (
+            "pgwire (psycopg2, simple-query protocol)")
+        provenance["host"] = backend.host
+        provenance["pg_port"] = backend.pg_port
+        provenance["http_port"] = backend.http_port
+        provenance["dbname"] = backend.dbname
+        binary = _nedbd_binary_path()
+        provenance["nedbd_binary"] = binary
+        version = None
+        if binary:
+            try:
+                out = subprocess.run(
+                    [binary, "--version"], capture_output=True,
+                    text=True, timeout=10)
+                version = (out.stdout or out.stderr).strip() \
+                    or None
+            except (OSError, subprocess.SubprocessError):
+                version = None
+        provenance["nedbd_version"] = version
+        try:
+            from importlib.metadata import version as _pkg_version
+            provenance["nedb_engine_wheel"] = _pkg_version(
+                "nedb-engine")
+        except Exception:
+            provenance["nedb_engine_wheel"] = None
+    else:
+        provenance["transport"] = (
+            "embedded sqlite file under the bundle journal dir")
+    return provenance
+
+
 class JournalRetriever:
     """The SI journal store: sessions are recorded as
-    experiences in a throwaway bundle on the embedded
-    backend; retrieval fetches them with one exact-match
-    ``find`` on the record kind and ranks the payloads with
-    the shared scorer. No text search exists in the journal
-    and none is added here."""
+    experiences in a throwaway bundle on the selected
+    journal backend (``embedded`` sqlite by default — the
+    SI-130 configuration; ``nedb`` for the real NEDB engine
+    over pgwire, SI-142); retrieval fetches them with one
+    exact-match ``find`` on the record kind and ranks the
+    payloads with the shared scorer. No text search exists
+    in the journal and none is added here."""
 
     name = "journal"
 
-    def __init__(self, sessions: list):
+    def __init__(self, sessions: list,
+                 journal_backend: str = "embedded"):
         from si.bundle import init_bundle, load_bundle
         from si.journal import open_journal
 
+        self.journal_backend = journal_backend
         self._order = [s["id"] for s in sessions]
         self._id_by_key = {(s["persona"], s["session_index"]): s["id"]
                            for s in sessions}
         self._tmp = tempfile.mkdtemp(prefix="si-membench-journal-")
         bundle_dir = init_bundle(
             os.path.join(self._tmp, "membench.si"),
-            name="membench", journal_backend="embedded")
+            name="membench", journal_backend=journal_backend)
         self._journal = open_journal(bundle_dir, load_bundle(bundle_dir))
+        self.provenance = _backend_provenance(
+            self._journal.backend, journal_backend)
         for s in sessions:
             self._journal.record_experience(
                 JOURNAL_KIND,
@@ -377,9 +470,14 @@ def _now_ny() -> datetime:
 
 
 def run_membench(fixture_path: str = None, out_dir: str = None,
-                 k: int = DEFAULT_K) -> dict:
+                 k: int = DEFAULT_K,
+                 journal_backend: str = "embedded") -> dict:
     """Run the slice: both stores over every question of the
-    fixture, graded by the shared rule. Returns the results
+    fixture, graded by the shared rule. ``journal_backend``
+    selects the journal store's backend (``embedded`` — the
+    SI-130 default, unchanged; ``nedb`` — the real NEDB
+    engine over pgwire, SI-142); fixture, questions, ranker,
+    and k are identical either way. Returns the results
     dict; when ``out_dir`` is given, also writes
     ``results.json`` and ``summary.md`` there."""
     path = fixture_path or DEFAULT_FIXTURE_PATH
@@ -391,7 +489,10 @@ def run_membench(fixture_path: str = None, out_dir: str = None,
 
     started = _now_ny()
     per_question = []
-    retrievers = [JournalRetriever(sessions),
+    journal_retriever = JournalRetriever(
+        sessions, journal_backend=journal_backend)
+    provenance = journal_retriever.provenance
+    retrievers = [journal_retriever,
                   FilesystemRetriever(sessions)]
     try:
         for q in questions:
@@ -413,7 +514,11 @@ def run_membench(fixture_path: str = None, out_dir: str = None,
         "run": {
             "started_america_new_york": started.isoformat(),
             "finished_america_new_york": finished.isoformat(),
+            "duration_seconds": round(
+                (finished - started).total_seconds(), 3),
         },
+        "journal_backend": journal_backend,
+        "journal_backend_provenance": provenance,
         "fixture": fixture_stats(fixture, fixture_bytes),
         "k": k,
         "systems": {
@@ -453,6 +558,18 @@ def render_summary(results: dict) -> str:
         f"{fx['questions']} questions, {fx['personas']} "
         f"personas; sha256 {fx['fixture_sha256']}",
         f"- Retrieval depth: top-{results['k']}",
+        f"- Journal backend: "
+        f"{results.get('journal_backend', 'embedded')}"
+        + (f" (transport: "
+           f"{results['journal_backend_provenance']['transport']}; "
+           f"endpoint {results['journal_backend_provenance']['host']}"
+           f":{results['journal_backend_provenance']['pg_port']}; "
+           f"database "
+           f"{results['journal_backend_provenance']['dbname']}; "
+           f"{results['journal_backend_provenance']['nedbd_version']})"
+           if results.get('journal_backend') == 'nedb'
+           and results.get('journal_backend_provenance')
+           else ""),
         "",
         "## Headline — top-k session recall",
         "",
@@ -499,11 +616,14 @@ def render_summary(results: dict) -> str:
 def execute(args) -> int:
     """`si gaia-membench` wiring: run the slice and print the
     two headline rates."""
-    results = run_membench(fixture_path=args.fixture,
-                           out_dir=args.out, k=args.k)
+    results = run_membench(
+        fixture_path=args.fixture, out_dir=args.out, k=args.k,
+        journal_backend=getattr(args, "journal_backend",
+                                "embedded"))
     j = results["systems"]["journal"]
     fsys = results["systems"]["filesystem"]
-    print(f"si-membench: journal {j['hits']}/{j['n']} "
+    print(f"si-membench: journal[{results['journal_backend']}] "
+          f"{j['hits']}/{j['n']} "
           f"({j['rate']:.4f}) · filesystem {fsys['hits']}/"
           f"{fsys['n']} ({fsys['rate']:.4f}) · "
           f"k={results['k']}"
