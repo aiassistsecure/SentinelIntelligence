@@ -36,6 +36,13 @@ Surface (localhost by default; see the honesty labels below):
                            rejection journaled); GET /a2a/tasks
                            and GET /a2a/tasks/<seq> read folded
                            task states back (see si.gaia.a2a_tasks)
+    GET  /a2a/tasks/<seq>/stream
+                        -> (SI-139) that task's A2A state
+                           transitions as SSE over the SI-47
+                           spine: derived from the journal,
+                           id == causing row's seq, resumable,
+                           live tail by poll-the-journal (see
+                           si.gaia.a2a_stream)
     POST /tasks         -> submit one task; 200 returns the task
                            result + provenance trail; 400 returns
                            the validation problems and NOTHING
@@ -179,6 +186,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from si.gaia.a2a_stream import A2A_STREAM_LABEL
 from si.gaia.a2a_tasks import A2A_TASKS_LABEL
 from si.gaia.events import (
     SSE_FILTER_LABEL,
@@ -894,6 +902,18 @@ class ServiceState:
                 "GET /a2a/tasks": (
                     "every journaled task's folded A2A state "
                     "(SI-135), in task-seq order"),
+                "GET /a2a/tasks/<seq>/stream": (
+                    "one A2A task's state transitions as "
+                    "server-sent events (SI-139): derived from "
+                    "the journal over the SI-47 spine, id == "
+                    "journal seq of the causing row; "
+                    "Last-Event-ID (or ?after=<seq>) resumes; "
+                    "then follows live by poll-the-journal "
+                    "(?follow=0 for replay only); 404 when no "
+                    "task entry exists at <seq>; Gaia-native "
+                    "streaming — NOT the A2A spec's "
+                    "tasks/sendSubscribe, no spec compliance "
+                    "claimed"),
                 "POST /tasks": (
                     'submit one task: {"submitter": ..., '
                     '"instruction": ..., "script": [<intent '
@@ -952,6 +972,7 @@ class ServiceState:
             "seam_label_reconciliation": S5_RECONCILIATION_LABEL,
             "queue_exposure": QUEUE_EXPOSURE_LABEL,
             "a2a_tasks": A2A_TASKS_LABEL,
+            "a2a_stream": A2A_STREAM_LABEL,
             "submitter_identity": SUBMITTER_IDENTITY_LABEL,
             "auth": NO_AUTH_LABEL,
             "gateway_exposure": GATEWAY_EXPOSURE_LABEL,
@@ -1105,6 +1126,88 @@ def make_service_server(bundle_dir: str, host: str = "127.0.0.1",
                     self.close_connection = True
                 journal.close()
 
+        def _handle_a2a_task_stream(self, task_seq: int) -> None:
+            """GET /a2a/tasks/<seq>/stream — SI-139 A2A task
+            state transitions over the SI-47 SSE spine.
+
+            Same discipline as _handle_events (SI-58): opens
+            its own journal handle, does NOT demand manifest
+            anchor equality, fails closed with a real HTTP 500
+            when the journal chain does not verify, and 404s
+            BEFORE any streaming header when no task entry
+            exists at <seq> (an unknown task is never given a
+            stream). Nothing is journaled by reading.
+            """
+            from si.gaia.a2a_stream import stream_a2a_task_events
+            from si.journal import open_journal
+            query = parse_qs(urlparse(self.path).query,
+                             keep_blank_values=True)
+            after_q = (query.get("after", [None])[0]
+                       or query.get("last_event_id", [None])[0])
+            try:
+                after = parse_resume_seq(
+                    self.headers.get("Last-Event-ID"), after_q)
+            except ValueError as e:
+                self._send_json(400, {"error": str(e)})
+                return
+            follow = query.get("follow", ["1"])[0] \
+                not in ("0", "false", "no")
+            try:
+                journal = open_journal(state.bundle_dir)
+                chain_ok = journal.verify_chain()
+            except Exception as e:
+                self._send_json(500, {
+                    "error": f"a2a task stream unavailable: the "
+                             f"journal could not be opened or "
+                             f"verified ({e}) — fail closed"})
+                return
+            if not chain_ok:
+                journal.close()
+                self._send_json(500, {
+                    "error": "journal hash chain is broken — "
+                             "refusing to stream an unverified "
+                             "journal (fail closed)"})
+                return
+            # Existence check before streaming headers: derive
+            # the replay once here only to learn the task
+            # exists; the stream below re-derives per poll.
+            from si.gaia.a2a_stream import a2a_task_transitions
+            try:
+                a2a_task_transitions(journal, task_seq, after_seq=0)
+            except KeyError as e:
+                journal.close()
+                self._send_json(404, {"error": str(e)})
+                return
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "keep-alive" if follow
+                                 else "close")
+                self.send_header("X-Accel-Buffering", "no")
+                self.end_headers()
+                banner = format_comment(
+                    f"gaia-a2a-stream (SI-139): task {task_seq} "
+                    f"state transitions after journal seq {after}; "
+                    f"{A2A_STREAM_LABEL}; auth: {NO_AUTH_LABEL}")
+                self.wfile.write(banner.encode("utf-8"))
+                self.wfile.flush()
+                for block in stream_a2a_task_events(
+                        journal, task_seq, after_seq=after,
+                        follow=follow):
+                    try:
+                        self.wfile.write(block.encode("utf-8"))
+                        self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError,
+                            OSError):
+                        break
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                if not follow:
+                    self.close_connection = True
+                journal.close()
+
         def do_GET(self) -> None:  # noqa: N802 - stdlib name
             path = urlparse(self.path).path
             if path == "/.well-known/agent-card.json":
@@ -1135,6 +1238,21 @@ def make_service_server(bundle_dir: str, host: str = "127.0.0.1",
                     self._send_json(500, {"error": str(e)})
                     return
                 self._send_json(200, out)
+            elif path.startswith("/a2a/tasks/") \
+                    and path.rstrip("/").endswith("/stream"):
+                # SI-139: one task's A2A state transitions as
+                # SSE over the SI-47 spine. Checked before the
+                # plain /a2a/tasks/<seq> branch below.
+                raw_seq = path[len("/a2a/tasks/"):] \
+                    .strip("/").removesuffix("stream").strip("/")
+                try:
+                    task_seq = int(raw_seq)
+                except ValueError:
+                    self._send_json(400, {
+                        "error": f"task seq must be an integer, "
+                                 f"got {path!r}"})
+                    return
+                self._handle_a2a_task_stream(task_seq)
             elif path.startswith("/a2a/tasks/"):
                 # SI-135: one task's current folded A2A state.
                 from si.gaia.a2a_tasks import get_a2a_task
