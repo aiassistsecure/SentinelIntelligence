@@ -38,13 +38,15 @@ policy default; REJECT when the bundle policy does not allow
 ``mcp.call``), and — as with the seam-crossing ``hearth.*``
 tools — admission would still not be execution: the native
 executor refuses ``mcp.call`` by construction (it is in no
-live set), and no MCP execution step exists yet. So the
-governed call journals the intent and the verdict, reports
-the escalation, and **does not call the server** — the same
-honest shape SI-121 shipped for submissions. Execution, if
-a future slice builds it, is a separate step in the S-3
-pattern (submit an admitted intent, journal the outcome on
-return), never part of admission. The raw transport
+live set). So the governed call journals the intent and
+the verdict, reports the escalation, and **does not call
+the server** — the same honest shape SI-121 shipped for
+submissions. Execution is a separate step in the S-3
+pattern, never part of admission: SI-138 built it as
+:mod:`si.gaia.mcp_exec` — an explicit operator act that
+executes a journaled intent exactly once, only after a
+journaled admit-after-review resolution, and journals the
+outcome on return. The raw transport
 (:meth:`McpClient.call_tool`) *can* call tools and return
 real results — the tests prove it against SI's own
 ``gaia-mcp`` server run as a subprocess — but that path is
@@ -99,13 +101,14 @@ GOVERNED_TOOL: str = "mcp.call"
 GOVERNED_SCOPE_LABEL: str = (
     "governed form (SI-132/MCP-CLIENT-1): the invocation is "
     "journaled as an mcp.call tool intent and priced by the "
-    "real gate before any outcome, and in v1 the client does "
-    "NOT call the server — the gate's answer for the "
-    "external class is ESCALATE by default (REJECT when the "
-    "bundle policy does not allow mcp.call), and no MCP "
-    "execution step exists yet; execution, if a future "
-    "slice builds it, is a separate step in the S-3 pattern, "
-    "not part of admission")
+    "real gate before any outcome, and the governed call "
+    "itself does NOT call the server — the gate's answer "
+    "for the external class is ESCALATE by default (REJECT "
+    "when the bundle policy does not allow mcp.call); "
+    "execution is a separate step in the S-3 pattern, not "
+    "part of admission: SI-138's operator act (si "
+    "gaia-mcp-exec) executes a journaled intent exactly "
+    "once after an admit-after-review resolution")
 
 #: Default per-request timeout (seconds): a server that does
 #: not answer inside it has failed, not hung the client.
@@ -517,9 +520,10 @@ def governed_call(bundle_dir: str, client: McpClient,
     if verdict == "ESCALATE":
         note = ("journaled, NOT executed: the intent stands "
                 "as a pending escalation in the bundle — and "
-                "resolving an escalation does not execute an "
-                "MCP call in v1 either; no MCP execution step "
-                "exists yet")
+                "resolving the escalation does not itself "
+                "execute anything either; execution is "
+                "SI-138's separate operator act (si "
+                "gaia-mcp-exec), never part of this call")
     elif verdict == "REJECT":
         note = ("journaled, NOT executed: the gate refused "
                 "the intent (see its journaled gate report); "
@@ -527,8 +531,9 @@ def governed_call(bundle_dir: str, client: McpClient,
     else:  # ADMIT — unreachable for mcp.call in v1, stated
         # plainly rather than silently treated as a run.
         note = ("journaled, NOT executed: the intent was "
-                "admitted and rests pending; v1 has no MCP "
-                "execution step, so the server was not called")
+                "admitted and rests pending; no execution "
+                "step runs as part of this call, so the "
+                "server was not called")
     return {
         "verdict": verdict,
         "edit_id": outcome["edit_id"],
@@ -649,11 +654,12 @@ def build_parser() -> argparse.ArgumentParser:
                     "against a bundle — the invocation is "
                     "journaled as an mcp.call intent and "
                     "priced by the real gate before any "
-                    "outcome, and in v1 the client does NOT "
-                    "call the server (the gate's answer for "
-                    "the external class is ESCALATE by "
-                    "default; no MCP execution step exists "
-                    "yet).")
+                    "outcome, and the governed call itself "
+                    "does NOT call the server (the gate's "
+                    "answer for the external class is "
+                    "ESCALATE by default; execution after an "
+                    "operator resolution is SI-138's separate "
+                    "act, si gaia-mcp-exec).")
     parser.add_argument("path", nargs="?", default=None,
                         help="bundle directory (the bundle the "
                              "governed call is journaled in; "
