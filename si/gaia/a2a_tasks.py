@@ -39,11 +39,14 @@ submission is validated *before* anything is journaled
 3. the manifest checkpoint is re-anchored, as SI-121's
    submit does.
 
-**There is no executor in this module and no execution
-endpoint.** On ADMIT the intent rests ``queued``: execution,
-when it happens at all, happens only through the existing
-queue/drain machinery (the Q-1 Drainer, driven by the task
-loop or an operator), never from an A2A request. On ESCALATE
+**There is no executor in this module and the submission
+endpoint executes nothing.** On ADMIT the intent rests
+``queued``: execution happens only through the existing
+queue/drain machinery (the Q-1 Drainer) — driven by the task
+loop, by an operator, or, since SI-143, by the explicit
+execute act ``POST /a2a/tasks/<seq>/execute``
+(:mod:`si.gaia.a2a_exec`), never as a side effect of a
+submission. On ESCALATE
 the task rests ``escalated`` — visible, unresolved, NOT
 executed, awaiting the existing operator resolution path. On
 REJECT the work is refused; the rejection itself is journaled
@@ -72,9 +75,10 @@ A2A_TASKS_LABEL = (
     "spec compliance is claimed; the spec's task-state "
     "vocabulary is borrowed and mapped onto folded journal "
     "states. A submission is one tool intent, gated and "
-    "journaled before anything runs; this surface has NO "
-    "executor — an ADMIT rests queued for the existing "
-    "queue/drain machinery, an ESCALATE rests escalated and "
+    "journaled before anything runs; submission itself "
+    "executes nothing — an ADMIT rests queued for the "
+    "existing queue/drain machinery (or the explicit SI-143 "
+    "execute act), an ESCALATE rests escalated and "
     "unexecuted, a REJECT is refused with its verdict "
     "journaled. No authentication: loopback bind only, do "
     "not expose beyond localhost")

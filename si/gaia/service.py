@@ -36,6 +36,14 @@ Surface (localhost by default; see the honesty labels below):
                            rejection journaled); GET /a2a/tasks
                            and GET /a2a/tasks/<seq> read folded
                            task states back (see si.gaia.a2a_tasks)
+    POST /a2a/tasks/<seq>/execute
+                        -> (SI-143) the explicit execute act:
+                           drain that one task through the
+                           existing Q-1 Drainer — only the
+                           journaled ADMIT intent executes,
+                           exactly once; ESCALATE / REJECT are
+                           409 and journal nothing (see
+                           si.gaia.a2a_exec)
     GET  /a2a/tasks/<seq>/stream
                         -> (SI-139) that task's A2A state
                            transitions as SSE over the SI-47
@@ -186,6 +194,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from si.gaia.a2a_exec import A2A_EXEC_LABEL
 from si.gaia.a2a_stream import A2A_STREAM_LABEL
 from si.gaia.a2a_tasks import A2A_TASKS_LABEL
 from si.gaia.events import (
@@ -890,9 +899,23 @@ class ServiceState:
                     "before journaling (a refused submission, "
                     "400, journals nothing); a gate REJECT is "
                     "422 with the verdict visible and the "
-                    "rejection journaled; this surface executes "
-                    "nothing — an ADMIT rests queued for the "
-                    "existing queue/drain machinery"),
+                    "rejection journaled; submission itself "
+                    "executes nothing — an ADMIT rests queued "
+                    "for the existing queue/drain machinery or "
+                    "the explicit execute act below"),
+                "POST /a2a/tasks/<seq>/execute": (
+                    "the explicit execute act (SI-143): drain "
+                    "that one task through the existing Q-1 "
+                    "Drainer — the executor runs exactly the "
+                    "intent the gate journaled at submission "
+                    "(any request body is ignored); only "
+                    "ADMIT-verdict intents execute, an ESCALATE "
+                    "rests for operator resolution and a REJECT "
+                    "never executes (409, nothing journaled); "
+                    "a repeat act on an executed task reports "
+                    "the journaled outcome and journals "
+                    "nothing (exactly-once is a fold fact); "
+                    "404 when no task entry exists at <seq>"),
                 "GET /a2a/tasks/<seq>": (
                     "one A2A task's current folded state "
                     "(SI-135): the borrowed-vocabulary state, "
@@ -972,6 +995,7 @@ class ServiceState:
             "seam_label_reconciliation": S5_RECONCILIATION_LABEL,
             "queue_exposure": QUEUE_EXPOSURE_LABEL,
             "a2a_tasks": A2A_TASKS_LABEL,
+            "a2a_exec": A2A_EXEC_LABEL,
             "a2a_stream": A2A_STREAM_LABEL,
             "submitter_identity": SUBMITTER_IDENTITY_LABEL,
             "auth": NO_AUTH_LABEL,
@@ -1388,6 +1412,32 @@ def make_service_server(bundle_dir: str, host: str = "127.0.0.1",
                 return
             self._send_json(200, out)
 
+        def _handle_a2a_task_execute(self, task_seq: int) -> None:
+            """POST /a2a/tasks/<seq>/execute — the SI-143
+            execute act.
+
+            Drains that one task through the existing Q-1
+            Drainer (si.gaia.a2a_exec): the executor runs
+            exactly the intent the gate journaled at
+            submission — the request carries no tool or args
+            and any body sent with it is ignored (never read).
+            A task with nothing executable (escalated /
+            rejected / otherwise concluded) is 409 with the
+            resting states named and nothing journaled; an
+            unknown task is 404.
+            """
+            from si.gaia.a2a_exec import execute_a2a_task
+            try:
+                out = execute_a2a_task(state.bundle_dir, task_seq,
+                                       policy=state.policy)
+            except KeyError as e:
+                self._send_json(404, {"error": str(e)})
+                return
+            if out["status"] == "not-executable":
+                self._send_json(409, out)
+                return
+            self._send_json(200, out)
+
         def do_POST(self) -> None:  # noqa: N802 - stdlib name
             path = urlparse(self.path).path
             if path in ("/gaia/proposals",
@@ -1396,6 +1446,19 @@ def make_service_server(bundle_dir: str, host: str = "127.0.0.1",
                 return
             if path in ("/a2a/tasks", "/a2a/tasks/"):
                 self._handle_a2a_tasks()
+                return
+            a2a_parts = [p for p in path.split("/") if p]
+            if len(a2a_parts) == 4 and a2a_parts[0] == "a2a" \
+                    and a2a_parts[1] == "tasks" \
+                    and a2a_parts[3] == "execute":
+                try:
+                    execute_seq = int(a2a_parts[2])
+                except ValueError:
+                    self._send_json(400, {
+                        "error": "a2a task handle must be an "
+                                 "integer journal seq"})
+                    return
+                self._handle_a2a_task_execute(execute_seq)
                 return
             is_disposition = False
             task_seq = None
