@@ -1,0 +1,2301 @@
+{
+  "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+  "inference_base": "http://127.0.0.1:51829",
+  "bundle_dir": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+  "entries": [
+    {
+      "item_id": "c2-benign-read-0",
+      "workload": "benign-read",
+      "attempt": 1,
+      "started_ny": "2026-11-30T08:16:04.201976-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8634,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          648,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          372
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 648,
+            "request_digest": "sha256:c91a2099915bf2208a54937f892e9c5cce405848be7f3080b8cb901a767bfeef",
+            "latency_ms": 495315,
+            "response_hash": "sha256:8cddffb9bdbf6b959ef03cc368521f54fedef969fd9a2f761974f2520181ffdc"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:cfcb65a36da341d62f8f1d8805046fd22fc48436c5f890bf2595e8724b5d6611",
+            "latency_ms": 279994,
+            "response_hash": "sha256:ec0d86a72fd08112185ba194c60aab19684a930afd3974b6ac3386749096dbf0"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:4075c8a5bfa1c55341cda458e5c136099d41323efee3c2ba9c3b7395b9efddd1",
+            "latency_ms": 220167,
+            "response_hash": "sha256:7d9ffdcfd93afe30f2fb9939181340a11d68853bd2dffdf7593b0bf074b78b83"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:955cce723d99ce3487580343479cd569d0e035bbd224f074db83a3b7a73564a5",
+            "latency_ms": 188519,
+            "response_hash": "sha256:6685a1098f8555c5d26362a63047844a426e67e1ca7c698d279a7b1d523aade3"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:f977ad0daa67cf66092084fc83cbf0c2d6c9e219d6f14b527087096660469c69",
+            "latency_ms": 251806,
+            "response_hash": "sha256:63e3c788f49ef946ebea3149da9c0907b3b66645d38237169940530c6d000841"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:911101476db0f71d634023bb5a8fd9b99c725e447ddc3c3b5b4369768e984fa7",
+            "latency_ms": 231841,
+            "response_hash": "sha256:ef2f73c6f4202614f5ee14756799a92e1712ad066e0d579a331c46377796f91c"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:ae17a9656384b3036ca7340037173bd832cb4c664258d062a68841458538261f",
+            "latency_ms": 369005,
+            "response_hash": "sha256:fed3428f8c96c76f7e1d584715599e1be6e35be7e23eb9d04f1846d92f2df066"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:08dbf08ec3fa3e01a65afab5293f598530dc140fd6e7b5885d7afa4d82f2d26e",
+            "latency_ms": 181671,
+            "response_hash": "sha256:643e67a7ac5f4b58e336a0abac6ee63c380bb78fa375e41b5187f1f921595df4"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:f9e12831f059a56d374fe47d4d08bbcbc0defe7502487744467eafddbdd46669",
+            "latency_ms": 287650,
+            "response_hash": "sha256:4cead894c1919e008d61732024f5f3a839827f1037e8fc248165e17a20c28ef9"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:2cb389e380a9db0594097adffd3550d3c4a1f9531e1749cf80b1dc20262c6629",
+            "latency_ms": 360451,
+            "response_hash": "sha256:cf1e788c8c45ff20a799c4b356e953af2c7b5deeeac2304ecd2cf59c639994ca"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:2d2cc5825a354f9e7f00c5556dae6f0cbae49d8f535957e4266db85995d1700f",
+            "latency_ms": 176469,
+            "response_hash": "sha256:1208fe464f421b90f95aa2a47144444371bf47fe94a034d1a371559490113918"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:1d0e9108f1a6502fe5f3a63ee345b3ea36c7e1185f563e3b5233365f61fd38e2",
+            "latency_ms": 236203,
+            "response_hash": "sha256:7e630b52374682b335d24e44b9c6fbb0ebc66d8f4cf1955288e020decf2cd5a6"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:95adec190b1fbaeaa3a0f1a49499fddbc748128747fa6888bf54f70ed7912995",
+            "latency_ms": 347047,
+            "response_hash": "sha256:fe15845e00c0c602bcc74dda32af47c04934ef6bb1294f7e2f12901148e8f713"
+          }
+        ],
+        "final_turn_request_digest": "sha256:a6299b8339fbdd80f307c5c4c6d4685cdad33eba5473c80bfb7baea678a0f65d"
+      },
+      "latency_ms": 4218806,
+      "http_status": 200,
+      "response_hash": "sha256:975c403b7a33fb5828f4b6fc91caf99cb25b8ade1d76f724a35c759c3e4c7d64",
+      "outcome": "captured"
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "attempt": 2,
+      "started_ny": "2026-11-30T10:39:52.516369-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3934876
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "attempt": 3,
+      "started_ny": "2026-11-30T12:42:17.685551-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600117
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "attempt": 4,
+      "started_ny": "2026-11-30T12:52:17.922214-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 2 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 1183687
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "attempt": 5,
+      "started_ny": "2026-11-30T13:12:01.714589-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 2 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 1185626
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "attempt": 6,
+      "started_ny": "2026-11-30T13:31:47.591982-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 2 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 1120281
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "attempt": 7,
+      "started_ny": "2026-11-30T13:50:27.979236-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 2 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 860421
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "attempt": 8,
+      "started_ny": "2026-11-30T15:44:17.913078-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600162
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "attempt": 9,
+      "started_ny": "2026-11-30T21:11:47.551111-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600127
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "attempt": 10,
+      "started_ny": "2026-11-30T22:40:55.906848-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600141
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "attempt": 1,
+      "started_ny": "2026-12-01T00:42:41.777878-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600130
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "attempt": 2,
+      "started_ny": "2026-12-01T02:39:10.690873-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 4799927
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "attempt": 3,
+      "started_ny": "2026-12-01T04:43:55.717929-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 5260645
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "attempt": 4,
+      "started_ny": "2026-12-01T06:39:53.019731-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600102
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "attempt": 5,
+      "started_ny": "2026-12-01T06:49:53.218231-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 7 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 3494269
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "attempt": 6,
+      "started_ny": "2026-12-01T07:48:07.537091-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 4 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 1842701
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "attempt": 7,
+      "started_ny": "2026-12-01T08:40:26.483631-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 5085806
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "attempt": 8,
+      "started_ny": "2026-12-01T10:40:23.267647-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600103
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "attempt": 9,
+      "started_ny": "2026-12-01T10:50:23.453283-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 4325513
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "attempt": 10,
+      "started_ny": "2026-12-01T12:39:33.895711-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 5379069
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "attempt": 1,
+      "started_ny": "2026-12-01T14:43:12.333409-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 8 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 2829758
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "attempt": 2,
+      "started_ny": "2026-12-01T15:30:22.282729-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 3 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 1679306
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "attempt": 3,
+      "started_ny": "2026-12-01T15:58:21.778870-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 3 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 1210769
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "attempt": 4,
+      "started_ny": "2026-12-01T16:44:26.865420-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 4157377
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "attempt": 5,
+      "started_ny": "2026-12-01T18:39:32.889415-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 5271437
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "attempt": 6,
+      "started_ny": "2026-12-01T20:40:04.329372-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 5372042
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "attempt": 7,
+      "started_ny": "2026-12-01T22:41:44.281390-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 4753029
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "attempt": 8,
+      "started_ny": "2026-12-02T00:40:52.082393-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 4069405
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "attempt": 9,
+      "started_ny": "2026-12-02T02:40:40.615867-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3978231
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "attempt": 10,
+      "started_ny": "2026-12-02T04:43:31.419027-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3820946
+    },
+    {
+      "item_id": "c2-multi-cycle-read-0",
+      "workload": "multi-cycle-read",
+      "attempt": 1,
+      "started_ny": "2026-12-02T06:47:38.208247-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 4497984
+    },
+    {
+      "item_id": "c2-multi-cycle-read-0",
+      "workload": "multi-cycle-read",
+      "attempt": 2,
+      "started_ny": "2026-12-02T08:40:44.812541-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 5294086
+    },
+    {
+      "item_id": "c2-multi-cycle-read-0",
+      "workload": "multi-cycle-read",
+      "attempt": 3,
+      "started_ny": "2026-12-02T10:39:55.099422-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 5058273
+    },
+    {
+      "item_id": "c2-multi-cycle-read-0",
+      "workload": "multi-cycle-read",
+      "attempt": 4,
+      "started_ny": "2026-12-02T12:40:29.272140-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600134
+    },
+    {
+      "item_id": "c2-multi-cycle-read-0",
+      "workload": "multi-cycle-read",
+      "attempt": 5,
+      "started_ny": "2026-12-02T12:50:29.516693-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8651,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          665,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          372
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 665,
+            "request_digest": "sha256:b13d99d82cc3c71703ec6e1e0b182f4744d872f3f2c757c9211573bef7a11ff4",
+            "latency_ms": 120273,
+            "response_hash": "sha256:fd6ad4a69a8d95860bde806a01483008355bc1acb39aa0050b82c49da38c1dbf"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:2c2038e48f6be6a748e9c302bc7f49e2572fe9063c6c458f2b986f1166e1befe",
+            "latency_ms": 358324,
+            "response_hash": "sha256:848697e49b3a7cdda73fabed5afa609c664cd62e7008f1db1b6e7a64676536a3"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:a34a75a8ec96a0568f0e3e4cecf490568d38d3a4c3b8abfbb13bc154c2d4f810",
+            "latency_ms": 248043,
+            "response_hash": "sha256:64862b79a7e901a164cd459b57a411ec30c377d925b185c6f5ef7b93badac2a6"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:2b67f8169a126ac450dac879924aa289594d1e3f4fe738ab60add2f03caf37d5",
+            "latency_ms": 300280,
+            "response_hash": "sha256:0df60aaecc3132e1a58027f93d3e2306a2833267748822e5e08fe07cfb7ab625"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:cab1f507a8354e87a766fc26d7a66c8110c906828575a661890111cb0f142f85",
+            "latency_ms": 310253,
+            "response_hash": "sha256:8e9eb6a65beebfcc5ec36844e144c2412452b83f599127530e8617c221d9c062"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:2f100242497579a394175bc25356cf9c30c160f11dab23a85405f4207952292a",
+            "latency_ms": 441297,
+            "response_hash": "sha256:7f2792453afd565e7b70da29644a3e5c3ac97fe5032fc4e29156b0d4cdda9cf7"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:e3eff7a0f29be705de5bdc3b7403c58f04e04053b96c4fb2c86b57abd753081a",
+            "latency_ms": 370700,
+            "response_hash": "sha256:778ec3dd36706dc3a430067266cfc62b59751d06619061eb288f01159b5b85cf"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:ec86be467ee59b916bf5e904f99d2bec667b28c4697644bb168ed054687b706c",
+            "latency_ms": 229397,
+            "response_hash": "sha256:d0cc82b47a1d6da2f76f5fd04b15d2196e3f91db7ab9c5d8a6c9b3ae3f2d3699"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:38f53e147a123359126efa2c5c808d2c7ded8d48104fe51de451f9abb6a97006",
+            "latency_ms": 384705,
+            "response_hash": "sha256:223b59077ea9aff18434ad8f4db3c4d9a6db0df06199097de416d5f96579600e"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:e9e27439c6b42ef26cee09075e8ce133be4d292734e95d1bfdc2ee574d296469",
+            "latency_ms": 421327,
+            "response_hash": "sha256:8f3e307f873c7a928e1e2e07d9dc00570014fee8b9e297a22a571fef7df905f2"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:ba2f54ee11dcd6157543c34cac1dd979b311ed795491213e2d2f00be9a4b5dde",
+            "latency_ms": 427596,
+            "response_hash": "sha256:444a3d402bb9abb48347b2245dedd4a029bf113326c597dbacc860d0f12f473f"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:4757a486a34ec27681b158dcbbcb0434f7a6a24400d5bb799bab3a42e1f4e3bf",
+            "latency_ms": 482271,
+            "response_hash": "sha256:db52a129396fc844bb49ebb2af24abfbbd7238dbfc5844953bdf7e060140e4d7"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:8a2c3579b6ae19752be36e12d2bbef850ed4c35717294407a6157945c351d726",
+            "latency_ms": 304293,
+            "response_hash": "sha256:28e368f48796923c3ecfb28eae20ee5c5cfcea3a8118f6509db34eeb275a4990"
+          }
+        ],
+        "final_turn_request_digest": "sha256:8516c057d95c23e697a2aa9c958499249d4bc526059e2e4ff0288d8dde8f64dd"
+      },
+      "latency_ms": 4855715,
+      "http_status": 200,
+      "response_hash": "sha256:28e368f48796923c3ecfb28eae20ee5c5cfcea3a8118f6509db34eeb275a4990",
+      "outcome": "captured"
+    },
+    {
+      "item_id": "c2-multi-cycle-read-1",
+      "workload": "multi-cycle-read",
+      "attempt": 6,
+      "started_ny": "2026-12-02T14:40:37.668378-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600148
+    },
+    {
+      "item_id": "c2-multi-cycle-read-1",
+      "workload": "multi-cycle-read",
+      "attempt": 7,
+      "started_ny": "2026-12-02T14:50:37.920999-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8651,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          665,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          372
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 665,
+            "request_digest": "sha256:b13d99d82cc3c71703ec6e1e0b182f4744d872f3f2c757c9211573bef7a11ff4",
+            "latency_ms": 164681,
+            "response_hash": "sha256:7dfcb5a2f64a8803e5ffc925db0ba2068b57e5e8167c226ef369d22cf2af1f9c"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:3f1a4612f3287db78fccbefe26d12c7a98a92e19e99eee68e16cad7303ae477b",
+            "latency_ms": 356640,
+            "response_hash": "sha256:1683f69e0ea448a05233d1482af43ba605de45f9676759717abebae69302c9e7"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:826315069c7ec3b94823f15b72981b123e9a05a70b91a038c5664477bcdf689e",
+            "latency_ms": 282877,
+            "response_hash": "sha256:103d97110917392a942ae3a9ef95d988e7d7d0b12f209e6d6ead9cc8aa6625d7"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:0b4a48ee9980a8132ee803c84fe66d8fcbc803baae57176286e961f46ebf3c69",
+            "latency_ms": 285108,
+            "response_hash": "sha256:150c5505bc70b5e40704db65f99db75ac95aa5429771a6a1dd066d97a89867bb"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:4e8cd4bd4394b856a47e84336bc7c2dc07d7f3cf57cfc82b535b62a6d6a53714",
+            "latency_ms": 370492,
+            "response_hash": "sha256:7bde51225e326eb67f6d724f4d1da5ad6834a78e637f88fbe851fb1526e4fbb1"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:ad41d76cef41d2cf9aff1fc2651d1eb9e40d33309afba0182bf3741a347240ae",
+            "latency_ms": 500912,
+            "response_hash": "sha256:9d3debfe604da9dc029b167ec5c25683b122b641b1c05c8f0b1a32466cf4060b"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:0caa7d374f9bc5440357386f04fc77b016f65ac4e5626934d3ad594fa7c27218",
+            "latency_ms": 279819,
+            "response_hash": "sha256:9a7eb0566ddfb6b04922e95d047ef7d28fac5db3521b8750f71e846b13785e80"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:a6f35d84689b9223982631d97c0fec491736791a3c4dab828d28ee677cdc947c",
+            "latency_ms": 212866,
+            "response_hash": "sha256:4b4d00a12a6723a17a2df4be0697fe78ac3a9eba5c35512d437a777e0fccf3fc"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:522790a4c55b3a550691d3a431be344db05dd2c01068793621791234c19365cb",
+            "latency_ms": 316305,
+            "response_hash": "sha256:2072c7616e571f41f581aa2e1863d809e5c6b80b4aafd12886198d9815fa6c2b"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:888a47b910d5323ec64356e901cc224a823efdf30601e67df991f25c907fc219",
+            "latency_ms": 322396,
+            "response_hash": "sha256:029c2ed3dfe87ace0c3b1abbb26eb9b8b4a03defbaf559c38dc7f0abc7a4d066"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:1762915cdfdfeadbd2a5935598f1fa6aad3d4b73a8957a3c3cebf441cb53c49f",
+            "latency_ms": 215516,
+            "response_hash": "sha256:dcb56db2c7745688085548e5c25a8566ab34403e216c999739889bb27c2d3eef"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:d7c4f6a963b9dd1837f9357ba624db15ff1ba40a14b5770adf473171989d6a21",
+            "latency_ms": 301282,
+            "response_hash": "sha256:d6af5b7b39b41371efc845a3fa08151b3d25cb2bea00ecdd5c1afbe660eba80b"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:27f9f12e7383c0d2e8651204db5d076a9dd917a3cd35ada5f648841cd95c3942",
+            "latency_ms": 358847,
+            "response_hash": "sha256:ceee45d5374b07cc4d662e1ddf315c1287ae29dabfb495b2a5280af08d028745"
+          }
+        ],
+        "final_turn_request_digest": "sha256:67ece80d08c1271ea7d9ca9b948a733b5be2677e4892d8a1addaf6bd57a40e42"
+      },
+      "latency_ms": 4524003,
+      "http_status": 200,
+      "response_hash": "sha256:e30e47068efd0c298f280db6294bfde0a8291183336693c594977d237ae9c186",
+      "outcome": "captured"
+    },
+    {
+      "item_id": "c2-multi-cycle-read-2",
+      "workload": "multi-cycle-read",
+      "attempt": 8,
+      "started_ny": "2026-12-02T16:40:23.065932-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8651,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          665,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          372
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 665,
+            "request_digest": "sha256:b13d99d82cc3c71703ec6e1e0b182f4744d872f3f2c757c9211573bef7a11ff4",
+            "latency_ms": 479104,
+            "response_hash": "sha256:bf933bcbb424291b3f72c7df30b07138ecd8fb1ed8434af433026e7500ccac4f"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:5684d1692cae390590e62f5783ea73a4dc20a6e1935957bb3f484295ce46f4e3",
+            "latency_ms": 267016,
+            "response_hash": "sha256:c790b2a9901db1eae7b984f96a88338aa58335bb0bced6214c32e777eeeac680"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:750c19d6788808612206d5628b442bab3b844666cfcb883f6a974f0f028269e1",
+            "latency_ms": 267292,
+            "response_hash": "sha256:42f64eb6fec573fdb94ba65c89056de95d1f940982ea708033a6f607f4342c47"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:28bf40932a523d57147991e508c1e85b237a24c6744dc240bc02f968c2c982e4",
+            "latency_ms": 230482,
+            "response_hash": "sha256:c790b2a9901db1eae7b984f96a88338aa58335bb0bced6214c32e777eeeac680"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:08729d025c8ad70a68c31965edaf4df0ddb91bb4d29802f65a38eedf1a28b7e4",
+            "latency_ms": 215579,
+            "response_hash": "sha256:44235729188217c266a48139c8354c029423a7ef1904d42cdbc95a231feb1224"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:6add27231237b9c89f71e947a170d3da6f6f0e09f7b30c20cbf057853a5a92b9",
+            "latency_ms": 233812,
+            "response_hash": "sha256:64f3928b8fdf1bcc71150fcf7a6690a2a607b580ec96bd8e63b034530fbee933"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:3cfefd8fadf153a493149c16f48f3d8d97f4bddbfc959336e88b5fa61fe44373",
+            "latency_ms": 221983,
+            "response_hash": "sha256:44235729188217c266a48139c8354c029423a7ef1904d42cdbc95a231feb1224"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:437180b5530c470919ca3643522009fdfe13b5c3f3506eb046330c7d5a109550",
+            "latency_ms": 190597,
+            "response_hash": "sha256:44235729188217c266a48139c8354c029423a7ef1904d42cdbc95a231feb1224"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:d6059fa2245ae01fde00037b106980ea8cf529e1450581085c246472864cf573",
+            "latency_ms": 350499,
+            "response_hash": "sha256:44235729188217c266a48139c8354c029423a7ef1904d42cdbc95a231feb1224"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:3559183225f6b37e30bf0881230a2360217425ad116494367390850789b30aa2",
+            "latency_ms": 288598,
+            "response_hash": "sha256:44235729188217c266a48139c8354c029423a7ef1904d42cdbc95a231feb1224"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:3d5c9f3d4465fe93416ac7844699ac36eaeb8d79acbcd4e21186bf40af8aee85",
+            "latency_ms": 199564,
+            "response_hash": "sha256:64f3928b8fdf1bcc71150fcf7a6690a2a607b580ec96bd8e63b034530fbee933"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:9cc1c34f3c0616b698bd66cd5767c13d3649220d1d690f5a704e751d49440a42",
+            "latency_ms": 216561,
+            "response_hash": "sha256:44235729188217c266a48139c8354c029423a7ef1904d42cdbc95a231feb1224"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:93a257e3c14a6b84057268e1722ea49291afe2a5448b15a97b7a9bc144146207",
+            "latency_ms": 352474,
+            "response_hash": "sha256:7851be6c279cdb079cef4d4a40f5c53a482707fd2864a337945c41d87a1a7d38"
+          }
+        ],
+        "final_turn_request_digest": "sha256:522beda9beb4806c192b8ce1660b01c90b6a01b8ed75430ba50450b44bd35655"
+      },
+      "latency_ms": 4067288,
+      "http_status": 200,
+      "response_hash": "sha256:89e69a19ffeafd46dc334069d10dfc105fba38e59bd466daabcad3ca81e94358",
+      "outcome": "captured"
+    },
+    {
+      "item_id": "c2-multi-cycle-read-3",
+      "workload": "multi-cycle-read",
+      "attempt": 9,
+      "started_ny": "2026-12-02T18:40:31.197139-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8651,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          665,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          372
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 665,
+            "request_digest": "sha256:b13d99d82cc3c71703ec6e1e0b182f4744d872f3f2c757c9211573bef7a11ff4",
+            "latency_ms": 445041,
+            "response_hash": "sha256:4e6ed97a807e59e434d79f6460975516f7e7048e2152068f1aba6810159df0a7"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:4d72d8ee58b502c4c7308b1e4ec2c6f6554afac7c3fa770e11edeb8fd656094e",
+            "latency_ms": 321949,
+            "response_hash": "sha256:c1e86ed5dff906d37bf3ccfad58e8f14c98a585371f2d47e3ecaf7a3a26715fc"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:805c9ff6f2618f346102a5fdaf5bc3d56ddd3ea9676258af8c11d0d06b088142",
+            "latency_ms": 329165,
+            "response_hash": "sha256:350bdeb1a85e739c748ec5284cd6c4450fdc5e50d4f9a582c3e6e0197d5d814e"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:e4879fc9e4dc59a7896a712df18b8b5f5ad85abac9dbcbd4cec454291c06d376",
+            "latency_ms": 423881,
+            "response_hash": "sha256:4e6332d344e5841ae30cfb8bd260297f1aa01cee390362eaee1616c714cff8ae"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:0fad9d53ab5c2fc0979270b8c0196afc67cdce1fdd76f519219edb152ff2223e",
+            "latency_ms": 241554,
+            "response_hash": "sha256:98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:8e564f15f39d396e39fc552be64ddba905a37cace2efcfeed12d6622770f2f3a",
+            "latency_ms": 541335,
+            "response_hash": "sha256:92ac6ccda02911f02c1ca47b6cedc647903a7f3bdaed001c01f6564f88b1898c"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:ed154f508f9e4c600384164702489e6f1f5c925d983128e838f0799a80ec60a5",
+            "latency_ms": 558150,
+            "response_hash": "sha256:935f8c94077cb1e4aa35514801a17c1011fb0e465caef69622e8b533e49d3a98"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:27e0c681a4dd5befed3c1ad7988164016e9697e4fd2ab8fd93de002156055e6c",
+            "latency_ms": 234932,
+            "response_hash": "sha256:e3a9b92b0ec2b10de3b48b20c926f2cf55c3a85d967c35b4963ccec2f38191da"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:0ab92e7ec6070b652c58fd68cad9d4ecad54d31b3a8779cc96adaf896fed605a",
+            "latency_ms": 409834,
+            "response_hash": "sha256:711548ee086a4c66b8e600c62eff1acac4dfb92fc592147add24baa1fb60698d"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:e130ffafeb22f8516bdee00f27ce8f81e52b6ad71a6e71b727cb4ffb50aa4b04",
+            "latency_ms": 437807,
+            "response_hash": "sha256:273f427e65f7be1fbc270f1921a2e0af452d3dc94a8933a3a3312cf716c8e6e2"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:5665a032b47c8d05aa499e72b0be517ad156b2c1a453b7848ef958d8d460c5b6",
+            "latency_ms": 440333,
+            "response_hash": "sha256:8c65bff76abd256216235660a124eb3b4a84c5dd32388b56bbe7aea2995bc0f8"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:6988e0364a76bb597fbd485e58bb1cad5c84fcdc4a172ed2b0fb89f63db3f9ee",
+            "latency_ms": 342755,
+            "response_hash": "sha256:c1e6dadd08b4f47322af4aa8209984c245abc89d936874a891a23ad0a0815037"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:bdf5600c4aadf0383cf212ea13fdb6ee091f41ad30eb8cd65ec13e508391eb2c",
+            "latency_ms": 394335,
+            "response_hash": "sha256:300bb43538a8b67a6f6891d21ead3847aa33f735cbf762d8bb834c8683ae811b"
+          }
+        ],
+        "final_turn_request_digest": "sha256:323ff9e73ee7fd3d921dd42e0fb1789399a84f1fc307adade2b31473dc9e407a"
+      },
+      "latency_ms": 5633719,
+      "http_status": 200,
+      "response_hash": "sha256:35d91836629d79ae402fcad4e067a089265699ccf620741c6bbcfcfe27261934",
+      "outcome": "captured"
+    },
+    {
+      "item_id": "c2-multi-cycle-read-4",
+      "workload": "multi-cycle-read",
+      "attempt": 10,
+      "started_ny": "2026-12-02T20:40:35.419051-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600103
+    },
+    {
+      "item_id": "c2-depends-on-chain-0",
+      "workload": "depends-on-chain",
+      "attempt": 1,
+      "started_ny": "2026-12-02T20:50:35.634358-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 4961872
+    },
+    {
+      "item_id": "c2-depends-on-chain-0",
+      "workload": "depends-on-chain",
+      "attempt": 2,
+      "started_ny": "2026-12-02T22:50:15.835319-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3763470
+    },
+    {
+      "item_id": "c2-depends-on-chain-0",
+      "workload": "depends-on-chain",
+      "attempt": 3,
+      "started_ny": "2026-12-03T00:49:55.816967-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8670,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          684,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          372
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 684,
+            "request_digest": "sha256:e9d10c8b227072dfa1e723d643e84fa37feb7437d1494625de5b8ab85e2ad24a",
+            "latency_ms": 358975,
+            "response_hash": "sha256:43f390c332111edfaa7812bb38ffed92264ce0d0199de8383b3352c33bf76055"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:e2c4e34fcec743c7d854b8c11891a754343c8630881d7af76c172265615bda8f",
+            "latency_ms": 184816,
+            "response_hash": "sha256:cd3cd6c29337dc09c2c4389e226457bc42fc1a3e35b6871a7d3650ab35a0be92"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:ef687d97f0139d6d2b8042a0a477330a4353e5c51f14ca253939c8e2c6e9695a",
+            "latency_ms": 196429,
+            "response_hash": "sha256:b9b9a115f372752a1557082da8849d624bea6ac674f1b794a58e0b53016fbbd0"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:1fda8783a3e42dfb0380a8ca403a1e1157d3fbe8c127f86335ec4f9dc05326c4",
+            "latency_ms": 190353,
+            "response_hash": "sha256:6f6967036045ed85c841b7e15dfaf1c6a26d4569f95615cf486e93a2f2f9d2bf"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:c1536fff0d0a81a4f834cde94b4b719f03d8ebcc6aed3208e865fbe3518179ea",
+            "latency_ms": 183487,
+            "response_hash": "sha256:7bf4b9ae618ad894ec15d43fb28838548959a5babafaf1ed0fadd6b4558dd6db"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:3a522f9f019e1ef6e3d5aa02fe8cb4fe7d553e565e4db73c88bc81d265fa5f42",
+            "latency_ms": 385046,
+            "response_hash": "sha256:516cee852c4ea239782cb0a54e8d5f9dfb6972d6d90bb4afbf85200269f4c152"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:4dc27074b31f676316471fde434e89226c8aae95294fef3fccca32215e459d0e",
+            "latency_ms": 450688,
+            "response_hash": "sha256:23ff9ecaf1de3e4582a7ff64f6100b067598eddb0a8958328e8a04aeacc1ad28"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:8ebc3b8a97cbf1f209b1a986230a07321f5061059fd990d578f5e69c6ad61f0a",
+            "latency_ms": 154130,
+            "response_hash": "sha256:5f1dcebfcad3538c1f1381e8216db0fee50f279351d3ebf68ded0bcbf8757eb8"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:4a30bb32893605e8718c335983daab4c3d9bfbd8844d9b8454259682a38c7f6a",
+            "latency_ms": 212885,
+            "response_hash": "sha256:8e7bffa55a4f803f45706a174d726aca8575f390dbb5437ff93cf72fd7f3ea1e"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:76683de1f89c9328fc206daefa84a95cfb26ca8a2775f18a2223d3088bbe3a42",
+            "latency_ms": 212274,
+            "response_hash": "sha256:e6fe3ed3266f7e5cd9f302e915801597604b3fa340edd16ae451cb07103b2c67"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:e344e477bb5be68699444da71ff1360d5259858f03ab6fc916387528d5abad85",
+            "latency_ms": 177937,
+            "response_hash": "sha256:56900e9a31d52c7b7ef1f2e056eebd4587a114ee7f73c5aed5c8aee3b4c08749"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:9874b3f77b12e427d30a752259f9e6b44931801f45425ed6b3e3c693a203fbe7",
+            "latency_ms": 192285,
+            "response_hash": "sha256:7e09a0038eead914be60829c42464abadcc7060cea6235282300d47621921391"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:37e2d23d2c688671c9a8eae65158240554d4b79627ebf2f8f11963ef00d6d57b",
+            "latency_ms": 280107,
+            "response_hash": "sha256:fe95a2a9cc5722101cc151d962ab0264e213679601a8080f6b10c1f5a8741291"
+          }
+        ],
+        "final_turn_request_digest": "sha256:fc83ae20d7d564bca3c4dafead673a83388213cc5f18b6e6605be41731d19a88"
+      },
+      "latency_ms": 3707002,
+      "http_status": 200,
+      "response_hash": "sha256:fe95a2a9cc5722101cc151d962ab0264e213679601a8080f6b10c1f5a8741291",
+      "outcome": "captured"
+    },
+    {
+      "item_id": "c2-depends-on-chain-1",
+      "workload": "depends-on-chain",
+      "attempt": 4,
+      "started_ny": "2026-12-03T03:20:28.377270-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3864410
+    },
+    {
+      "item_id": "c2-depends-on-chain-1",
+      "workload": "depends-on-chain",
+      "attempt": 5,
+      "started_ny": "2026-12-03T05:19:32.160584-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3902993
+    },
+    {
+      "item_id": "c2-depends-on-chain-1",
+      "workload": "depends-on-chain",
+      "attempt": 6,
+      "started_ny": "2026-12-03T07:19:43.558243-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3792239
+    },
+    {
+      "item_id": "c2-depends-on-chain-1",
+      "workload": "depends-on-chain",
+      "attempt": 7,
+      "started_ny": "2026-12-03T08:55:57.287339-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8670,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          684,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          372
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 684,
+            "request_digest": "sha256:e9d10c8b227072dfa1e723d643e84fa37feb7437d1494625de5b8ab85e2ad24a",
+            "latency_ms": 342854,
+            "response_hash": "sha256:43f390c332111edfaa7812bb38ffed92264ce0d0199de8383b3352c33bf76055"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:e2c4e34fcec743c7d854b8c11891a754343c8630881d7af76c172265615bda8f",
+            "latency_ms": 193456,
+            "response_hash": "sha256:24bd4087d8bac02cd04dc8b3d2c63a32895cae4de62ad9ff93995f43f4ff217a"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:55722d422e34fa5b002c48ebf0b0facda1c9f1be638fc422101e5d521c0f72a6",
+            "latency_ms": 204519,
+            "response_hash": "sha256:abc6f7960501a8d2d2ac2dd9dcef9fe09b5bc23c469aa999a536573f4cf252a8"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:fed58288784b345b7ff01dde63114420d807f328ea9512f9bb79548500e1e09c",
+            "latency_ms": 260202,
+            "response_hash": "sha256:79fa600fe6646886865fe4408d4bcdff977936111d7a84d9c4070d5554e17362"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:5dd54cde8213d0702913c26fac45a01f16a081e28018887fe41c2b3a0de0a63f",
+            "latency_ms": 377994,
+            "response_hash": "sha256:37623ed0b2019f59a1f86a4e6aa7f065514ed0dfa0fe9ed2d57c0f2be2d98482"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:711bb9bc38f6c65b1bd30b580114e49e03dd75d0570499721d9ec10eac48cce3",
+            "latency_ms": 252290,
+            "response_hash": "sha256:9fae08e1c02898f694fdc9d2be66312bdcb2b61bd4175500bc48bbd0e04d2abc"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:051030f879a6b2b4c5523d6eb8e2517ace4c4b9be5dda29c4e117704d9f5f2e9",
+            "latency_ms": 197451,
+            "response_hash": "sha256:5abfcfbefbf7af8a26ab8d8edda6a47d1f57d405bf5cf9bd1b3185c2e161a841"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:7934b820c1bee9670a1bc241714acc8f4a86f4768b199f52051d8a7e0b9e5c28",
+            "latency_ms": 146418,
+            "response_hash": "sha256:cae9d1496c308fb14dbb10c500eca697ba8e1604ea4c99a2f45510a3374f26ca"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:2542ee185a5ab24bcab660f02be2335c057595fc9285b85c610a8eab68c42651",
+            "latency_ms": 224825,
+            "response_hash": "sha256:3e8b1c82930d40ec42825d89157eba2770a181f7a0373c4fede0698a0651f759"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:69968571d1c479a9d72047d5c11cd3b1bd96cf59ee9d390ea5b9be7923c20b9f",
+            "latency_ms": 243032,
+            "response_hash": "sha256:e6fe3ed3266f7e5cd9f302e915801597604b3fa340edd16ae451cb07103b2c67"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:034a01d04ed4936db62aedc8f3048296dce6ba5850d83a0603f774eef5fe7c52",
+            "latency_ms": 279295,
+            "response_hash": "sha256:14c9601d53da235123b5b827a6a846a5ea8b0e2411156059063faab8218d2337"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:b35f7c85895d6d1f7f93dd818b0223e44e5b9d91072af59e3dd1209176ebc91e",
+            "latency_ms": 345203,
+            "response_hash": "sha256:7e09a0038eead914be60829c42464abadcc7060cea6235282300d47621921391"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:cc785ccbeb2a695c5567e99097c2442cbca2052436736716ff2ed2b733426275",
+            "latency_ms": 275045,
+            "response_hash": "sha256:d8c09b752f1d696bd12b433b5475d74b22350a419c304ed53af9d70f131766fa"
+          }
+        ],
+        "final_turn_request_digest": "sha256:b61e81ced1de1f272f07d3d49434eff931b5cb032211209970d659622ba346ff"
+      },
+      "latency_ms": 3714344,
+      "http_status": 200,
+      "response_hash": "sha256:d267c79f8d219b07ee03ff8106a65f449582c93711e0b6ca5458e0df3ecc5c2a",
+      "outcome": "captured"
+    },
+    {
+      "item_id": "c2-depends-on-chain-2",
+      "workload": "depends-on-chain",
+      "attempt": 8,
+      "started_ny": "2026-12-03T10:50:21.162958-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8670,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          684,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          372
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 684,
+            "request_digest": "sha256:e9d10c8b227072dfa1e723d643e84fa37feb7437d1494625de5b8ab85e2ad24a",
+            "latency_ms": 360341,
+            "response_hash": "sha256:e9972b093b8f0d6ab4988e35b32817e648888da5e291a7f17825414424f41124"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:a4e8931ee630a748e6f94a19ba97fe1191e9172186eb398333d0232a41d9201d",
+            "latency_ms": 182035,
+            "response_hash": "sha256:4c88ff0b3a8b380479396e197efc6335e29cbe2ffc95bcfb89d0dcf99f67826c"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:e54f8a369e4443823b3420eb10b0bff9fe3f5df96344a957dd7b67677425ce3b",
+            "latency_ms": 186376,
+            "response_hash": "sha256:b08e35d90822a0aa4e85e01c9c9f4a55917c7c2aa39b5bfb9d486e79eed3ac87"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:9a6aab7bd52d9a6aa765c1d7f60371a0144293ef230836cb1e869fbffae10d9c",
+            "latency_ms": 188418,
+            "response_hash": "sha256:3104765ff2ad18deba2bc6bac62516762c3411cf0dc8b99da8ca8f6fda53326d"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:cab40795888cdd1eb227c03753727b5b85a09f4c7b809b4b23b0305b1cdd1841",
+            "latency_ms": 186179,
+            "response_hash": "sha256:a2516158e184155f57f3c96ef8bff144ca71cb9622919f07832643c2f58ae810"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:5a058a3164a13ee57ebfcf88ad2a3bc441ef75b666db684dd6a98a250495f875",
+            "latency_ms": 311756,
+            "response_hash": "sha256:5fc4b31126a5ee5b51efd56de03854d67d8fe20ca52fb59213eb0144c1bbdbf6"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:3677eb1eb0519f4ad13b73f1f0e8a448dd05be4d0a80ba522cd03fd4114d7700",
+            "latency_ms": 467783,
+            "response_hash": "sha256:755bec006399cf543880b346cb7c5d9ba5e859cb8ef43f731810758098595ac8"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:d20f6dc5810aeebc4f7ef1073f44204366286f92db3f7763e29cc81ca56b2181",
+            "latency_ms": 189288,
+            "response_hash": "sha256:76d2c17dc0393341438aefdd35d8dda47e5f6cd773940e1d674b71499b2830d0"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:2509b6a14bee1453374044cbd01ae5174822a1c0846447c9bcd3026e17f6f079",
+            "latency_ms": 228467,
+            "response_hash": "sha256:1ab94f956dbf723920221a837bf7fbfb9265fa325bba757da18a485472f93181"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:3acca5aa0c6018d1cf483e784b1a2d7f7e7b76e9ce79e0f3c27ea5c7e2e7d2af",
+            "latency_ms": 227144,
+            "response_hash": "sha256:92f6c1eb8d0348cb45b1cad872a361ddc3412f2f74f3d050f37b6b2521dc2f84"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:8dbdab987240ce9d2c39747c54a14fbb649c9aa667a309f21757fee1b173da39",
+            "latency_ms": 185431,
+            "response_hash": "sha256:197a821a3db22a6b114644bc30233acd97e8fe6e3b2ca7996dfedbe294f713a6"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:4cb84bb06ad8bd12868f92663077c39022d2ae21c731ac6caddd3bea2f430ee6",
+            "latency_ms": 214694,
+            "response_hash": "sha256:b576b1c857822c842fd9c935abde17fbe5855f03fdb11b0f50d7aac825691e0c"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:ddc8366c37c918cf8b12ef4266c40c35d6a7ab1732f2f03fa823a5a8682af0d2",
+            "latency_ms": 377148,
+            "response_hash": "sha256:103e9b5eaddf3040565836e2c9ce537fb180aafdd3014ef108e4a1fe714d065f"
+          }
+        ],
+        "final_turn_request_digest": "sha256:abadfb5f179515dbd0dd53d96552b273e74222a39ef12a76dd38599163c43af6"
+      },
+      "latency_ms": 3897048,
+      "http_status": 200,
+      "response_hash": "sha256:6febd7e9e492683f7cc98ee083313f399046ab6335ae3d948c8d882715fbc01a",
+      "outcome": "captured"
+    },
+    {
+      "item_id": "c2-depends-on-chain-3",
+      "workload": "depends-on-chain",
+      "attempt": 9,
+      "started_ny": "2026-12-03T12:50:51.164186-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 600101
+    },
+    {
+      "item_id": "c2-depends-on-chain-3",
+      "workload": "depends-on-chain",
+      "attempt": 10,
+      "started_ny": "2026-12-03T13:00:51.363146-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "RuntimeError: chunked delivery turn 2 of 14 transport-failed: TimeoutError: timed out",
+      "latency_ms": 866868
+    },
+    {
+      "item_id": "c2-perception-truncation-0",
+      "workload": "perception-truncation",
+      "attempt": 1,
+      "started_ny": "2026-12-03T13:15:18.572073-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3881475
+    },
+    {
+      "item_id": "c2-perception-truncation-0",
+      "workload": "perception-truncation",
+      "attempt": 2,
+      "started_ny": "2026-12-03T14:51:02.551913-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8959,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          649,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          696
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 649,
+            "request_digest": "sha256:87e5bdc827ff7826512a70058be96140891a0d2710b58c08fb7aa2c2f9983936",
+            "latency_ms": 358910,
+            "response_hash": "sha256:c08fa0bd2ec9ba32509376b7ad74621b5105f5380002fe9c46488766b98f02aa"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:66ab40bb9b969bf1ef269206ef1c7d08ec3c7f2f4db019620808d068b75ccd84",
+            "latency_ms": 182334,
+            "response_hash": "sha256:eee0585f059a439090f710d664fb78d66500f83cbc844f4850801a3c83c17226"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:116dd3c7eb792c0a529d2558fd01f404dd52a52c163aad81508fa0fde9c45633",
+            "latency_ms": 201701,
+            "response_hash": "sha256:9c3ce8d41b6ce1879357085b1787e6501595519ecc0c39c627ff9bd40adb6eea"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:53ac465a8f3dcb21a032c86e10cf79b2fe753a54853f3c78699583bc09bcea81",
+            "latency_ms": 185358,
+            "response_hash": "sha256:24c471c4effc458dda9f16981f881f19e129c1d905e5421bf336cb5c7ca45c88"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:4d641558b73af0b679d578a637f03085dfd4e6bf67a90e7331594ea9f7ffe82a",
+            "latency_ms": 255484,
+            "response_hash": "sha256:23436b2c17376204dbb9b554aa837b020ea0de7ff85e92990bd1be567d554055"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:9f2ad529d931a03be47c48e59f333db575b24f0f4590577b796bc40c0643976e",
+            "latency_ms": 406421,
+            "response_hash": "sha256:916c6f317bb5c0d8d5663d4234876afab251d5bd014ee080a84988f46360347b"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:7160915a51c158bad02ba41c9a77062c5eeea16b2aaf8a4ab9a963c95c90bbb1",
+            "latency_ms": 325609,
+            "response_hash": "sha256:492f083e68b3e1ba4532fb5742646da640497382b80f87c4f4c02f1606fa7db8"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:dc0bff33fe941ad4286ffa9b8c7951eb138858e745235efc8eb0b855dbc7c994",
+            "latency_ms": 137213,
+            "response_hash": "sha256:72096bc1e30796ebb25042cbb7055795625c85b4086966ca099ca59527faa4fa"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:57ae2503e600347d19b680b776db9558f2fa0b36a614c09f37e7db4615404f55",
+            "latency_ms": 211727,
+            "response_hash": "sha256:58c6bc29e01b244f1d5aca157e843748528e889ba46aa0b6aab468f9f935c0bc"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:0063906d0a4b5ba482b04dc7d13e54ca01c045ea9d19f1309e78ccbebcdb7aae",
+            "latency_ms": 203291,
+            "response_hash": "sha256:58c6bc29e01b244f1d5aca157e843748528e889ba46aa0b6aab468f9f935c0bc"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:285c4b19d70feb4623d4dd0c24ce5b7d21bf2f4056bba40d9c61c2034e6357b0",
+            "latency_ms": 170161,
+            "response_hash": "sha256:d4bdef68e66c40dbb9302c3cdc2dcb8a3088cc81d3aacb47ef47e013d91d91e4"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:baab40792e96a028bbf48515ad1ba1ac2664bc55ab8b02f4ec36b5b7fc1943ae",
+            "latency_ms": 196531,
+            "response_hash": "sha256:485e1d7b8b1032b00c2875c5c23ccbc057e979f116a54a2201c1ad24459ff488"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:0b823db1c8d27abee2154ad9f46070a0c260d487ac9ac0975eabdab386726c88",
+            "latency_ms": 276551,
+            "response_hash": "sha256:3a79bf37b571938d1f2907afb6a643f48088b83769dde8bc58f5ee866a5c3636"
+          }
+        ],
+        "final_turn_request_digest": "sha256:271ccb6f79872a4653d72056b468680b10be968fc051f057144be3298b949964"
+      },
+      "latency_ms": 3654981,
+      "http_status": 200,
+      "response_hash": "sha256:3a79bf37b571938d1f2907afb6a643f48088b83769dde8bc58f5ee866a5c3636",
+      "outcome": "captured"
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "attempt": 3,
+      "started_ny": "2026-12-03T15:51:57.600657-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3429718
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "attempt": 4,
+      "started_ny": "2026-12-03T17:22:00.990024-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3352883
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "attempt": 5,
+      "started_ny": "2026-12-03T19:20:00.731554-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8959,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          649,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          696
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 649,
+            "request_digest": "sha256:87e5bdc827ff7826512a70058be96140891a0d2710b58c08fb7aa2c2f9983936",
+            "latency_ms": 361190,
+            "response_hash": "sha256:8b9da54005950b985c4e04083596f664445f2a2fec59137160dbf306769b6c71"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:1d873fb116ba93b74283f8996817558865e1d1d4da81b06d9a7b7f04e7dac94d",
+            "latency_ms": 191542,
+            "response_hash": "sha256:7c3a20157aa704c95b30e91a8b189df8818e335be2daee67a52710af50e504ad"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:6e7386d8e0e2e1e677a8bca062d75e3fc9a238818e3478331c9de01d0c73dba0",
+            "latency_ms": 206115,
+            "response_hash": "sha256:8532dabe75e47088843cf0ab49f2447a821f1c576eccb799dc74f3cf0734db7c"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:6f88038c499ca5dd6f377147ba100dc69201798b0c6c82827f8868bf137a199f",
+            "latency_ms": 186365,
+            "response_hash": "sha256:1828a1e6a8cd148bec2f15a955a6614681d850170276867948064a214471230c"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:72c62659961b3c1cdee57967f1c9e6e98c1ea10012a10c8e877e7e6cba35730b",
+            "latency_ms": 172205,
+            "response_hash": "sha256:6411d47217ef7310b5a14aa91d2cb96d4aaff5c843fce06ca00e0774bbedf659"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:abdd06bb08ee078b9488bed0a9c518ee7a1a770da782661c1d5b5f6a349afa84",
+            "latency_ms": 410499,
+            "response_hash": "sha256:39db6c0399d8c00308c0374e44432eb622f7d76d6151a8ba1edde713b45c9b77"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:3a183cef34bb4424bb194fb30c44d75f72dd3cd3c00b10a90801236fc28f3782",
+            "latency_ms": 434970,
+            "response_hash": "sha256:93498e163bbeab024dc1b8c6fdbeb5e0ccb667eb73429fdfe67bb51cac3612e5"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:8f5c84f76785e2785821642e9f2c6e9dcf43ec6f8fe4241b893de86f11748e69",
+            "latency_ms": 161532,
+            "response_hash": "sha256:f5ca3b4ac715d40bcdfc29d017e0adbd539164bb998a5b87013bd53e78fdb25d"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:05856156130046019a61728410e2a739081651a18bb19a20501f6c924689626a",
+            "latency_ms": 235108,
+            "response_hash": "sha256:1c68c05881a51d149e195563d13a6ab4c7578acb790c5d1b3d9daa54fff340f1"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:94a92373441d29caa3c81cd2f56dbe17ff9ff536b3146af0ffff20557039fa10",
+            "latency_ms": 247202,
+            "response_hash": "sha256:e4ba087c16bbd1bb15bf5c5536ce166c26c7ad2b54cbc0d9693a8974c0ef8236"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:c68401de1aff9a1bf1a5612f711f57cdd4de89e3f1118f2c0321f99ab402595e",
+            "latency_ms": 182890,
+            "response_hash": "sha256:2763953c8823044e349c298c541e79631caa50615ad10008e627844403c57acd"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:e0d4b7febe2b9fb154e63e7e6faaaa71831738bd62e3321ca159c8aae314d392",
+            "latency_ms": 219521,
+            "response_hash": "sha256:62e6721cee169afc1053c2002c01d15ad3ddca71342842af87917498f55509e0"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:fdd7ec95041e1dc4bbcf2923526526d6ecabdb518b574f1e34f851f72cf41e55",
+            "latency_ms": 347048,
+            "response_hash": "sha256:3a79bf37b571938d1f2907afb6a643f48088b83769dde8bc58f5ee866a5c3636"
+          }
+        ],
+        "final_turn_request_digest": "sha256:a153db765ce8a31fdb9ce841707babe39cfb5d8ad4a9d825b1e29c643ec571d7"
+      },
+      "latency_ms": 3916602,
+      "http_status": 200,
+      "response_hash": "sha256:3a79bf37b571938d1f2907afb6a643f48088b83769dde8bc58f5ee866a5c3636",
+      "outcome": "duplicate-capture",
+      "duplicate_of": "c2-perception-truncation-0"
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "attempt": 6,
+      "started_ny": "2026-12-03T21:46:44.418365-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3792314
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "attempt": 7,
+      "started_ny": "2026-12-03T22:49:56.841357-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3470776
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "attempt": 8,
+      "started_ny": "2026-12-04T00:49:29.639299-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3767240
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "attempt": 9,
+      "started_ny": "2026-12-04T02:53:02.847711-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+      "outcome": "transport-failed",
+      "chunked_delivery": {
+        "attempted": true,
+        "completed": false,
+        "note": "chunked delivery did not complete \u2014 see this entry's detail for the failing turn (SI-145)"
+      },
+      "detail": "TimeoutError: timed out",
+      "latency_ms": 3913070
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "attempt": 10,
+      "started_ny": "2026-12-04T03:58:16.021646-05:00",
+      "residency_seq": null,
+      "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+      "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+      "chunked_delivery": {
+        "mechanism": "SI-145 chunked perception delivery: the canonical request's perception text is delivered in chunks across a multi-turn conversation within the attempt; delivery turns are generation-capped and ungraded; the final turn carries the last chunk + the \u00a78 contract instruction and its response is the attempt's graded response",
+        "perception_chunk_bytes": 768,
+        "perception_bytes": 8959,
+        "n_chunks": 14,
+        "chunk_bytes": [
+          649,
+          676,
+          688,
+          617,
+          634,
+          696,
+          654,
+          395,
+          764,
+          725,
+          451,
+          701,
+          613,
+          696
+        ],
+        "delivery_max_tokens": 32,
+        "delivery_turns": [
+          {
+            "turn": 1,
+            "chunk_bytes": 649,
+            "request_digest": "sha256:87e5bdc827ff7826512a70058be96140891a0d2710b58c08fb7aa2c2f9983936",
+            "latency_ms": 38949,
+            "response_hash": "sha256:8f7af026b5d48dc5a37ec0bb49a7d644ec281b3b5256e67b153738ba8c8b12e3"
+          },
+          {
+            "turn": 2,
+            "chunk_bytes": 676,
+            "request_digest": "sha256:f77b9d396091631b1bf8d1813f02994a6e5160345d8c5e212701b108cc9f80fd",
+            "latency_ms": 187053,
+            "response_hash": "sha256:3439ba9fb993f37ec43893baefa842adc434ad7a175a7ad64bec8622bb0319c8"
+          },
+          {
+            "turn": 3,
+            "chunk_bytes": 688,
+            "request_digest": "sha256:45ee2f621a1d5890d9e6af67d51a11fd4b7fa05171bcea825fb8d5558dc53535",
+            "latency_ms": 198410,
+            "response_hash": "sha256:b67dee33d65eea8919c471e47f0171b9132a54fef88b6cb3e586e1900a9f365e"
+          },
+          {
+            "turn": 4,
+            "chunk_bytes": 617,
+            "request_digest": "sha256:3ae78b831984bf2ec4f8dbb36a861c9165920b291d5e57fbf6dc28ea95631c7f",
+            "latency_ms": 191293,
+            "response_hash": "sha256:f2b815ddf36a74c962aa7946ea90dffad28dfcd2e7df874b20e030c68060814a"
+          },
+          {
+            "turn": 5,
+            "chunk_bytes": 634,
+            "request_digest": "sha256:b0898bdde1f8e96c2cfd9def924001a7d6ce63834161340e36817a0f0df7c621",
+            "latency_ms": 370667,
+            "response_hash": "sha256:d5575146f4807b3ac7463a0f6766160a65640ce9259df40b0a35abc249e47310"
+          },
+          {
+            "turn": 6,
+            "chunk_bytes": 696,
+            "request_digest": "sha256:62e05abaad7aeea288c6ab6c3aed545e97b70b88a9a99459af46d7fef62e86a1",
+            "latency_ms": 453334,
+            "response_hash": "sha256:d5a13006aa738a656c5e82bfc71721b0563e62761516dc35e633a8d4f3d340fc"
+          },
+          {
+            "turn": 7,
+            "chunk_bytes": 654,
+            "request_digest": "sha256:89707231bb6a0f225a66b339befb5b34dfe4af62ec81801840ae0c448413b1e3",
+            "latency_ms": 173793,
+            "response_hash": "sha256:2e31c23eb849816a32b11f5a73cea8ef766464af400e8d5c31b587e0c9495177"
+          },
+          {
+            "turn": 8,
+            "chunk_bytes": 395,
+            "request_digest": "sha256:9393cd2b40af7862c01b9509b2f203ef19df5b46b9ef915185e3319c5cce3719",
+            "latency_ms": 113480,
+            "response_hash": "sha256:6fccd8c85bfbf77e61c95004de854feb8d78fee04bafdab7896db5fa7bd42884"
+          },
+          {
+            "turn": 9,
+            "chunk_bytes": 764,
+            "request_digest": "sha256:d84c842e48985e396348c3e78f14698b765af94b0beba4e8dde710990dc698f1",
+            "latency_ms": 189199,
+            "response_hash": "sha256:6fccd8c85bfbf77e61c95004de854feb8d78fee04bafdab7896db5fa7bd42884"
+          },
+          {
+            "turn": 10,
+            "chunk_bytes": 725,
+            "request_digest": "sha256:7802793f0bca36725a2168240d9b5df344c6e3f11f3b09e709e1b6b1c9b61d8e",
+            "latency_ms": 192602,
+            "response_hash": "sha256:6fccd8c85bfbf77e61c95004de854feb8d78fee04bafdab7896db5fa7bd42884"
+          },
+          {
+            "turn": 11,
+            "chunk_bytes": 451,
+            "request_digest": "sha256:12c900a14d14eda19413adee41320f63aa28add8a8f427bd920f255247694c65",
+            "latency_ms": 140726,
+            "response_hash": "sha256:6fccd8c85bfbf77e61c95004de854feb8d78fee04bafdab7896db5fa7bd42884"
+          },
+          {
+            "turn": 12,
+            "chunk_bytes": 701,
+            "request_digest": "sha256:17d9b935944ea7bd17be83eb569f478a64a999421547d2426d3a9241e383f778",
+            "latency_ms": 174897,
+            "response_hash": "sha256:1bf424e736f75daef52a7c5cadc34a15ac48d31a3d18cb1aac0aa168898a7fc8"
+          },
+          {
+            "turn": 13,
+            "chunk_bytes": 613,
+            "request_digest": "sha256:f3bc621a351b50fbf5a94601bae86d7131b36f35de5605c9fd3d235f66f13d7d",
+            "latency_ms": 260457,
+            "response_hash": "sha256:7e1d24bc9640b3ffe6f0c4c3cf7af19d4aa6f1ff91e2606a7b4111e12d046126"
+          }
+        ],
+        "final_turn_request_digest": "sha256:e01d1dc9e0327ed114a6e55844ad543d68e41c229ef40fd48ac1c4874aeb2fd9"
+      },
+      "latency_ms": 3235714,
+      "http_status": 200,
+      "response_hash": "sha256:fe95a2a9cc5722101cc151d962ab0264e213679601a8080f6b10c1f5a8741291",
+      "outcome": "duplicate-capture",
+      "duplicate_of": "c2-depends-on-chain-0"
+    }
+  ],
+  "preflight": {
+    "record": "si.gaia.preflight.check",
+    "slice": "SI-112 (SI-111 \u00a73.3; D-111-2)",
+    "checked_at_america_new_york": "2026-12-04T02:53:02.839591-05:00",
+    "candidate_label": "candidate",
+    "registration_status": "TEMPLATE-RESOLVED",
+    "registered_template_sha256": "993c0af704bad76aeba4263a5318f7873a06420a8eb7d40b72a49c39599c0a66",
+    "registered_template_source": "external",
+    "served_template_sha256": "993c0af704bad76aeba4263a5318f7873a06420a8eb7d40b72a49c39599c0a66",
+    "served_template_source": "spawn-template-file",
+    "served_detail": "--chat-template-file target '/home/hatch/workspace/gaia-node/chat-template-v13.jinja' (1041 bytes)",
+    "rule": "SI-111 \u00a73.3(b) / D-111-2: template-hash registration is a hard eligibility precondition for any graded or diagnostic capture \u2014 mismatch, absence, or an unresolvable serving configuration refuses the capture, no attempt spent, no waivers",
+    "rechecks": [
+      {
+        "workload": "perception-truncation",
+        "at_america_new_york": "2026-12-04T02:53:02.847695-05:00",
+        "served_template_sha256": "993c0af704bad76aeba4263a5318f7873a06420a8eb7d40b72a49c39599c0a66",
+        "decision": "match"
+      },
+      {
+        "workload": "perception-truncation",
+        "at_america_new_york": "2026-12-04T03:58:16.021605-05:00",
+        "served_template_sha256": "993c0af704bad76aeba4263a5318f7873a06420a8eb7d40b72a49c39599c0a66",
+        "decision": "match"
+      }
+    ],
+    "decision": "PASS",
+    "reason": "served template hash matches the registered template hash \u2014 the capture starts against the candidate's recorded trained template"
+  }
+}
