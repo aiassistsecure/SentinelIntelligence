@@ -74,6 +74,7 @@ from si.gaia.policy import resolve_tool_policy
 from si.gaia.preflight import PreflightRefused, check_preflight, \
     resolve_served_template
 from si.gaia.propose_measure import REPLAY_WORKLOADS_V2
+from si.gaia.rate_guard import RateGuardAbort
 from si.gaia.proposer import GATEWAY_CHAT_PATH, assemble_perception, \
     build_gateway_request
 from si.gaia.task import record_task_entry
@@ -113,6 +114,23 @@ PLAIN_CAPTURE_LABEL = (
     "no execution, no gate verdict; no perception "
     "assembly — the workload instruction alone is the "
     "prompt)")
+
+
+class RateGuardHalt(RuntimeError):
+    """The rate guard halted capture (SI-148): the
+    measured serving rate collapsed below the floor for
+    the sustained window during a chunked-delivery
+    attempt, so the attempt was NOT spent — no
+    capture-log entry, no corpus item, no budget
+    consumed — and capture halts whole rather than
+    burning the remaining budget against a serving that
+    cannot complete a request inside the window
+    (fs-baseline-2 spent 49 of 60 attempts exactly that
+    way). The launcher relaunches after the backoff the
+    halt message names; resume re-derives the attempt
+    counts from the capture log, so the aborted attempt
+    is re-tried at its full remaining budget, never
+    silently extended."""
 
 
 class ResidencyGuardHalt(RuntimeError):
@@ -355,7 +373,17 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
       stamps an attempted/not-completed record instead).
       Default ``None``: the historical single POST, byte
       for byte. Contract rendering only — chunking is
-      defined over the canonical request's shape."""
+      defined over the canonical request's shape.
+    - Rate guard (SI-148): a ``chunked_delivery`` callable
+      armed with a :class:`si.gaia.rate_guard.RateGuard`
+      may raise :class:`si.gaia.rate_guard.RateGuardAbort`
+      mid-delivery on a measured sustained rate collapse.
+      That is priced here as :class:`RateGuardHalt` — the
+      attempt is unspent (no capture-log entry, no corpus
+      item) and capture halts whole — never as a
+      transport failure. Every other delivery exception
+      keeps the historical transport-failed pricing
+      exactly, guard or no guard."""
     if rendering not in ("contract", "plain"):
         raise ValueError(
             f"unknown rendering {rendering!r} — expected "
@@ -653,6 +681,24 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                     if status != 200:
                         raise RuntimeError(
                             f"HTTP {status} from gateway")
+                except RateGuardAbort as exc:
+                    # SI-148: NOT a transport failure. The
+                    # rate guard measured a sustained
+                    # collapse during delivery; the attempt
+                    # is unspent (no entry, no item — the
+                    # in-memory attempt increment above is
+                    # discarded with the halt, and resume
+                    # re-derives counts from the log), and
+                    # capture halts whole under the
+                    # residency guard's own discipline.
+                    halt_msg = (
+                        f"rate guard halt — workload "
+                        f"{label!r}: {exc}; no attempt "
+                        f"spent, because the serving rate "
+                        f"collapsed below the floor the "
+                        f"guard was armed with (SI-148)")
+                    log(halt_msg)
+                    raise RateGuardHalt(halt_msg) from exc
                 except Exception as exc:  # transport failure:
                     # recorded, unscored, never in N (§3.3)
                     entry["outcome"] = "transport-failed"

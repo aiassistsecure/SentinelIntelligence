@@ -137,6 +137,7 @@ from si.gaia.eval_harness import (
     grade_corpus_subprocess, render_summary)
 from si.gaia.hearth import HttpTransport
 from si.gaia.preflight import register_candidate
+from si.gaia.rate_guard import RateGuard, RateGuardAbort
 from si.gaia.proposer import OUTPUT_CONTRACT_INSTRUCTION
 
 SLICE = "SI-136 (EVAL-BASELINES-1)"
@@ -380,10 +381,33 @@ def chunk_text_lossless(text: str, max_bytes: int) -> list:
     return chunks or [""]
 
 
+def _usage_total_tokens(body_text: str):
+    """The serving-reported total tokens (prompt +
+    completion) in a gateway body, or ``None`` when the
+    body carries no usable ``usage`` — absent usage is
+    reported as absent, never estimated (SI-148)."""
+    try:
+        payload = json.loads(body_text)
+    except ValueError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    usage = payload.get("usage")
+    if not isinstance(usage, dict):
+        return None
+    prompt = usage.get("prompt_tokens")
+    completion = usage.get("completion_tokens")
+    if not isinstance(prompt, int) \
+            or not isinstance(completion, int):
+        return None
+    return prompt + completion
+
+
 def deliver_chunked_request(transport, url: str,
                             request: dict, *,
                             chunk_bytes: int,
-                            timeout_s: float) -> tuple:
+                            timeout_s: float,
+                            rate_guard=None) -> tuple:
     """Deliver one canonical gateway request to the
     serving in perception chunks (SI-145, design doc
     §4.1) and return ``(status, raw_body, record)`` for
@@ -414,7 +438,21 @@ def deliver_chunked_request(transport, url: str,
     final turn's status/body are returned unraised,
     exactly as the single-POST path returns them.
     A one-chunk perception degenerates to the canonical
-    request itself, sent once, uncapped."""
+    request itself, sent once, uncapped.
+
+    Rate guard (SI-148): when ``rate_guard`` (a
+    :class:`si.gaia.rate_guard.RateGuard`) is supplied,
+    each completed delivery turn feeds it one observation
+    (serving-reported total tokens over the turn's
+    latency), stamped on the turn's record under
+    ``"rate_guard"``. Sustained collapse raises
+    :class:`si.gaia.rate_guard.RateGuardAbort` carrying
+    the partial delivery record — the caller prices that
+    as an UNSPENT attempt, never as a transport failure.
+    A transport exception on a turn propagates exactly
+    as without the guard, whatever was measured before
+    it: the guard never masks a genuine failure. With
+    no guard, behaviour is the SI-145 path exactly."""
     import time
     messages = request.get("messages") or []
     if len(messages) != 2 \
@@ -483,8 +521,8 @@ def deliver_chunked_request(transport, url: str,
                 f"chunked delivery turn {index + 1} of "
                 f"{len(chunks)} transport-failed: "
                 f"{type(exc).__name__}: {exc}") from exc
-        latency_ms = int(
-            (time.perf_counter() - started) * 1000)
+        latency_s = time.perf_counter() - started
+        latency_ms = int(latency_s * 1000)
         if status != 200:
             raise RuntimeError(
                 f"chunked delivery turn {index + 1} of "
@@ -492,7 +530,7 @@ def deliver_chunked_request(transport, url: str,
                 f"gateway")
         body_text = raw.decode("utf-8", errors="replace")
         reply = extract_content(body_text)
-        record["delivery_turns"].append({
+        turn_record = {
             "turn": index + 1,
             "chunk_bytes": len(chunk.encode("utf-8")),
             "request_digest": "sha256:" + sha256_hex(
@@ -500,7 +538,32 @@ def deliver_chunked_request(transport, url: str,
             "latency_ms": latency_ms,
             "response_hash": "sha256:" + sha256_hex(
                 reply.encode("utf-8")),
-        })
+        }
+        if rate_guard is not None:
+            # The guard gets the untruncated latency: a
+            # fast turn truncated to 0 ms would read as
+            # unmeasured, and a rate is never computed
+            # from a rounded-down zero.
+            sample = rate_guard.observe(
+                total_tokens=_usage_total_tokens(body_text),
+                latency_ms=latency_s * 1000.0)
+            turn_record["rate_guard"] = sample
+        record["delivery_turns"].append(turn_record)
+        if rate_guard is not None and rate_guard.collapsed:
+            backoff = rate_guard.note_abort()
+            summary = rate_guard.summary()
+            record["rate_guard"] = summary
+            raise RateGuardAbort(
+                f"rate guard abort — chunked delivery "
+                f"turn {index + 1} of {len(chunks)}: "
+                f"measured serving rate below the floor "
+                f"{rate_guard.floor_tok_s} tok/s for "
+                f"{rate_guard.sustained_turns} consecutive "
+                f"measured turns (rates "
+                f"{summary['rates_tok_s']}); attempt "
+                f"unspent, recommended backoff "
+                f"{backoff:.0f} s (SI-148)",
+                record=record, summary=summary)
         history = history + [
             {"role": "user", "content": chunk},
             {"role": "assistant", "content": reply}]
@@ -519,17 +582,24 @@ def deliver_chunked_request(transport, url: str,
     return status, raw, record
 
 
-def make_chunked_delivery(chunk_bytes: int):
+def make_chunked_delivery(chunk_bytes: int, *,
+                          rate_guard=None):
     """Bind :func:`deliver_chunked_request` to a chunk
     cap, in the callable shape
     :func:`si.gaia.conformance_capture.capture_corpus`
     consumes: ``(transport, url, request, timeout_s) ->
-    (status, raw_body, delivery_record)``."""
+    (status, raw_body, delivery_record)``. ``rate_guard``
+    (SI-148) is one shared
+    :class:`si.gaia.rate_guard.RateGuard` across every
+    attempt the binding delivers, so a collapse measured
+    on one attempt is still the guard's state on the
+    next; default ``None`` is the SI-145 path exactly."""
     def _deliver(transport, url, request, *,
                  timeout_s):
         return deliver_chunked_request(
             transport, url, request,
-            chunk_bytes=chunk_bytes, timeout_s=timeout_s)
+            chunk_bytes=chunk_bytes, timeout_s=timeout_s,
+            rate_guard=rate_guard)
     return _deliver
 
 
@@ -980,8 +1050,26 @@ def run_baseline_eval(config: dict, out_dir: str, *,
                 candidate_cfg.get("spawn_template_file"),
         }
         if series2:
-            capture_kwargs["chunked_delivery"] = \
-                make_chunked_delivery(chunk_bytes)
+            # SI-148 rate guard: opt-in per series config
+            # ("rate_guard": true, or a dict of RateGuard
+            # kwargs) — never on silently, because a guard
+            # changes when attempts are spent and a series
+            # must name that condition the way it names
+            # its chunk cap.
+            guard_cfg = candidate_cfg.get("rate_guard")
+            if guard_cfg:
+                guard = RateGuard(**(
+                    guard_cfg if isinstance(guard_cfg, dict)
+                    else {}))
+                log(f"rate guard armed (SI-148): floor "
+                    f"{guard.floor_tok_s} tok/s, sustained "
+                    f"{guard.sustained_turns} turns")
+                capture_kwargs["chunked_delivery"] = \
+                    make_chunked_delivery(
+                        chunk_bytes, rate_guard=guard)
+            else:
+                capture_kwargs["chunked_delivery"] = \
+                    make_chunked_delivery(chunk_bytes)
         memory_label = (
             "plain filesystem — append-only JSONL files in "
             "a plain state directory (no .si bundle, no "
