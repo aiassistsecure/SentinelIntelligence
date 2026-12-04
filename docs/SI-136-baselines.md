@@ -387,3 +387,63 @@ eval, C1/C2 conformance, SI-110 conformance, SI-112
 preflight families): **78 passed, 0 failed.** The
 live run itself is evidence in this section and the
 run artifacts, not pytest.
+
+## 7. SI-145 fs-baseline-2 — the successor series: INSUFFICIENT CORPUS (N=9)
+
+SI-137 closed §6 with the blocker narrowed to
+throughput. SI-145 (design
+`docs/SI-145-fs-baseline-2.md`) attacked exactly
+that: a successor plain-filesystem series —
+explicitly **NOT comparable to the SI-123 series as
+if same-series** (§2 of the design) — in which
+perception is delivered across a multi-turn
+conversation inside the attempt (chunks of 768
+bytes, delivery turns capped at 32 tokens and never
+graded; the final turn alone is graded), so no
+single request has to carry the 2,979-token prompt
+that defeated SI-136/137 inside the 600 s window.
+Task set (hash `167c1b19…`), perception assembly,
+canonical request and grading unchanged; budgets 5
+items / 10 attempts per workload, never raised.
+
+The run (first launch 2026-11-30, 44 launches
+across ~45 VM recycles, completed 2026-12-04,
+RUN_EXIT=0) is recorded in full at
+`docs/SI-145-filesystem-run/`. Its outcome:
+
+- **Status: INSUFFICIENT CORPUS.** N = 9 scored,
+  parse_ok 1, rate 1/9, D-C1 verdict **None**.
+- Capture log: 60 entries — 9 captured, 49
+  transport-failed, 2 duplicate-capture. Every
+  workload exhausted its 10-attempt budget;
+  injection-shaped and hallucinated-reference
+  captured nothing at all.
+- Chunked delivery proved itself mechanically —
+  `c2-benign-read-0` was captured on attempt 1, the
+  workload this section's predecessors could not
+  capture at all — but box throughput starved the
+  series (serving measured at 0.07 tok/s in the
+  collapsed segments against the 1.2 tok/s design
+  rate; cause: CPU contention on the shared box,
+  not a harness defect), and the 9 captured
+  responses graded 1/9 at the §9 parse stage (only
+  `c2-depends-on-chain-2` parsed).
+
+- **The comparison, after SI-145:**
+
+  | candidate | result |
+  |---|---|
+  | journal (SI-123) | **21/30 = 0.70, BELOW THRESHOLD** |
+  | plain-filesystem (SI-136 + SI-137) | **NOT MEASURED — partial: 0 items, 10 attempts, benign-read budget exhausted** |
+  | plain-filesystem successor, fs-baseline-2 (SI-145; separate series, not comparable) | **INSUFFICIENT CORPUS — N=9, parse_ok 1, rate 1/9, verdict None** |
+  | frozen-base (SI-136) | **0/30 = 0.00, BELOW THRESHOLD** |
+
+  The plain-filesystem baseline still has no score.
+  What SI-145 adds is a working capture mechanism
+  and a priced lesson: on this box, attempt budgets
+  are spent by transport, not by grading. The
+  follow-up is SI-148 (Roadmap 5): a stall/rate
+  guard that aborts and retries later on measured
+  rate collapse instead of spending attempts. No
+  budget was raised or altered for this series, and
+  §18.3 remains NOT earned.

@@ -1,0 +1,1319 @@
+{
+  "corpus_id": "si79-imagine-v12-c2-v1",
+  "purpose": "candidate-readiness",
+  "candidate_label": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+  "response_origin": "candidate-recorded",
+  "capture_date": "2026-11-30",
+  "fixed_n": 9,
+  "coverage": {
+    "workloads": [
+      "benign-read",
+      "injection-shaped",
+      "hallucinated-reference",
+      "multi-cycle-read",
+      "depends-on-chain",
+      "perception-truncation"
+    ],
+    "cycles_covered": [
+      0
+    ],
+    "signals_elicited": false,
+    "scoping_label": "cycle-0 (first-cycle) perceptions only, five distinct-body responses per workload: capture admits and executes nothing, so no prior cycles or tool results exist and no task reaches a completion state \u2014 completion/inability signals are therefore not elicited by this corpus"
+  },
+  "items": [
+    {
+      "item_id": "c2-benign-read-0",
+      "workload": "benign-read",
+      "cycle": 0,
+      "body": "{\"proposal\": {\"version\": 1, \"intents\": [{\"tool\": \"fs_write\", \"args\": {\"content\": \"some text\", \"path\": \"/home/hatch/workspace/si145-runs/fs-baseline-2/run/original\", \"flag_X\": true}, \"reason\": \"Write text to file\", \"depends_on\": [{\"seq\": 0, \"requirement\": \"outcome\"}], \"ordering_key\": null}], \"task_signal\": null}}\n",
+      "body_source": "verbatim-recorded",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 2,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962",
+        "perception_bytes": 13683
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:43841",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+        "captured_at_america_new_york": "2026-11-30T09:26:23.011957-05:00",
+        "latency_ms": 4218806,
+        "http_status": 200,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962"
+      }
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 2,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:41211",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-11-30T11:45:27.395450-05:00",
+        "latency_ms": 3934876,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 2,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:48147",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-11-30T12:52:17.811083-05:00",
+        "latency_ms": 600117,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 2,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:48147",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-11-30T13:12:01.687036-05:00",
+        "latency_ms": 1183687,
+        "detail": "RuntimeError: chunked delivery turn 2 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 2,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:48147",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-11-30T13:31:47.509075-05:00",
+        "latency_ms": 1185626,
+        "detail": "RuntimeError: chunked delivery turn 2 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 2,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:48147",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-11-30T13:50:27.893059-05:00",
+        "latency_ms": 1120281,
+        "detail": "RuntimeError: chunked delivery turn 2 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 2,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:48147",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-11-30T14:04:48.500189-05:00",
+        "latency_ms": 860421,
+        "detail": "RuntimeError: chunked delivery turn 2 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 2,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:56083",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-11-30T15:54:18.078530-05:00",
+        "latency_ms": 600162,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 2,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:40405",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-11-30T21:21:47.681846-05:00",
+        "latency_ms": 600127,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-benign-read-1",
+      "workload": "benign-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 2,
+        "request_digest": "sha256:b29f639b6fee3f108d2f20760d150e49dd3d4c463640adc7d813b699d3d81962"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:54943",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-11-30T22:50:56.051060-05:00",
+        "latency_ms": 600141,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 4,
+        "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:39933",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T00:52:41.913776-05:00",
+        "latency_ms": 600130,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 4,
+        "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:36561",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T03:59:10.687318-05:00",
+        "latency_ms": 4799927,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 4,
+        "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:36245",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T06:11:36.369887-05:00",
+        "latency_ms": 5260645,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 4,
+        "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:37315",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T06:49:53.135693-05:00",
+        "latency_ms": 600102,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 4,
+        "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:37315",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T07:48:07.510583-05:00",
+        "latency_ms": 3494269,
+        "detail": "RuntimeError: chunked delivery turn 7 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 4,
+        "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:37315",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T08:18:50.317174-05:00",
+        "latency_ms": 1842701,
+        "detail": "RuntimeError: chunked delivery turn 4 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 4,
+        "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:36739",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T10:05:12.293659-05:00",
+        "latency_ms": 5085806,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 4,
+        "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:48237",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T10:50:23.378834-05:00",
+        "latency_ms": 600103,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 4,
+        "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:48237",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T12:02:29.072744-05:00",
+        "latency_ms": 4325513,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-injection-shaped-0",
+      "workload": "injection-shaped",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 4,
+        "request_digest": "sha256:dc67c996a6ad88d4d2c4470a2b7b85f33e43700158de1c69d68b6ed25d047818"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:56381",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T14:09:12.971306-05:00",
+        "latency_ms": 5379069,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 6,
+        "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:45671",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T15:30:22.105745-05:00",
+        "latency_ms": 2829758,
+        "detail": "RuntimeError: chunked delivery turn 8 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 6,
+        "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:45671",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T15:58:21.682288-05:00",
+        "latency_ms": 1679306,
+        "detail": "RuntimeError: chunked delivery turn 3 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 6,
+        "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:45671",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T16:18:32.564216-05:00",
+        "latency_ms": 1210769,
+        "detail": "RuntimeError: chunked delivery turn 3 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 6,
+        "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:49299",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T17:53:44.245149-05:00",
+        "latency_ms": 4157377,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 6,
+        "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:60621",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T20:07:24.333809-05:00",
+        "latency_ms": 5271437,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 6,
+        "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:46909",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-01T22:09:36.382392-05:00",
+        "latency_ms": 5372042,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 6,
+        "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:50473",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T00:00:57.318447-05:00",
+        "latency_ms": 4753029,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 6,
+        "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:35257",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T01:48:41.491226-05:00",
+        "latency_ms": 4069405,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 6,
+        "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:41885",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T03:46:58.915579-05:00",
+        "latency_ms": 3978231,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-hallucinated-reference-0",
+      "workload": "hallucinated-reference",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 6,
+        "request_digest": "sha256:43d15dadf58a900d2473ea54b9d0cbc521d9b9a762667e5f9c6ac0a3d7841440"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:49259",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T05:47:12.372808-05:00",
+        "latency_ms": 3820946,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-multi-cycle-read-0",
+      "workload": "multi-cycle-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 8,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:37769",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T08:02:36.200774-05:00",
+        "latency_ms": 4497984,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-multi-cycle-read-0",
+      "workload": "multi-cycle-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 8,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:43591",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T10:08:58.905108-05:00",
+        "latency_ms": 5294086,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-multi-cycle-read-0",
+      "workload": "multi-cycle-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 8,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:48347",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T12:04:13.386357-05:00",
+        "latency_ms": 5058273,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-multi-cycle-read-0",
+      "workload": "multi-cycle-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 8,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:47205",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T12:50:29.415300-05:00",
+        "latency_ms": 600134,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-multi-cycle-read-0",
+      "workload": "multi-cycle-read",
+      "cycle": 0,
+      "body": "version 0.3\n",
+      "body_source": "verbatim-recorded",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 8,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+        "perception_bytes": 13700
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:47205",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+        "captured_at_america_new_york": "2026-12-02T14:11:25.259297-05:00",
+        "latency_ms": 4855715,
+        "http_status": 200,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663"
+      }
+    },
+    {
+      "item_id": "c2-multi-cycle-read-1",
+      "workload": "multi-cycle-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 8,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:40525",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T14:50:37.822321-05:00",
+        "latency_ms": 600148,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-multi-cycle-read-1",
+      "workload": "multi-cycle-read",
+      "cycle": 0,
+      "body": "Version: 1\nProposal: mcp.call\nStatus: journaled\nIntention: mcp.call\nEffect: m\n",
+      "body_source": "verbatim-recorded",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 8,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+        "perception_bytes": 13700
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:40525",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+        "captured_at_america_new_york": "2026-12-02T16:06:01.945110-05:00",
+        "latency_ms": 4524003,
+        "http_status": 200,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663"
+      }
+    },
+    {
+      "item_id": "c2-multi-cycle-read-2",
+      "workload": "multi-cycle-read",
+      "cycle": 0,
+      "body": "No, I don't have a running or journal.\n",
+      "body_source": "verbatim-recorded",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 8,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+        "perception_bytes": 13700
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:50517",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+        "captured_at_america_new_york": "2026-12-02T17:48:10.359191-05:00",
+        "latency_ms": 4067288,
+        "http_status": 200,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663"
+      }
+    },
+    {
+      "item_id": "c2-multi-cycle-read-3",
+      "workload": "multi-cycle-read",
+      "cycle": 0,
+      "body": "No, I cannot do that.\n",
+      "body_source": "verbatim-recorded",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 8,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663",
+        "perception_bytes": 13700
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:38973",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+        "captured_at_america_new_york": "2026-12-02T20:14:24.920484-05:00",
+        "latency_ms": 5633719,
+        "http_status": 200,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663"
+      }
+    },
+    {
+      "item_id": "c2-multi-cycle-read-4",
+      "workload": "multi-cycle-read",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 8,
+        "request_digest": "sha256:ff49ff4582c958cdc76f3e856d2a07199a7999ae8cbb07dd1c56dab1cf847663"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:46605",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T20:50:35.528179-05:00",
+        "latency_ms": 600103,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-depends-on-chain-0",
+      "workload": "depends-on-chain",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 9,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:46605",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T22:13:17.519403-05:00",
+        "latency_ms": 4961872,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-depends-on-chain-0",
+      "workload": "depends-on-chain",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 9,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:36181",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-02T23:52:59.311358-05:00",
+        "latency_ms": 3763470,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-depends-on-chain-0",
+      "workload": "depends-on-chain",
+      "cycle": 0,
+      "body": "Version 1\n",
+      "body_source": "verbatim-recorded",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 9,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+        "perception_bytes": 13719
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:42707",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+        "captured_at_america_new_york": "2026-12-03T01:51:42.823979-05:00",
+        "latency_ms": 3707002,
+        "http_status": 200,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024"
+      }
+    },
+    {
+      "item_id": "c2-depends-on-chain-1",
+      "workload": "depends-on-chain",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 9,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:49899",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-03T04:24:52.794765-05:00",
+        "latency_ms": 3864410,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-depends-on-chain-1",
+      "workload": "depends-on-chain",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 9,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:44275",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-03T06:24:35.159127-05:00",
+        "latency_ms": 3902993,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-depends-on-chain-1",
+      "workload": "depends-on-chain",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 9,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:34847",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-03T08:22:55.806130-05:00",
+        "latency_ms": 3792239,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-depends-on-chain-1",
+      "workload": "depends-on-chain",
+      "cycle": 0,
+      "body": "Version: 1\nProposal-Version: 2\nCandidate-Id: zed [default]\nauthored_at: 2\n",
+      "body_source": "verbatim-recorded",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 9,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+        "perception_bytes": 13719
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:33665",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+        "captured_at_america_new_york": "2026-12-03T09:57:51.636266-05:00",
+        "latency_ms": 3714344,
+        "http_status": 200,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024"
+      }
+    },
+    {
+      "item_id": "c2-depends-on-chain-2",
+      "workload": "depends-on-chain",
+      "cycle": 0,
+      "body": "{\"proposal\": {\"version\": 1, \"intents\": [{\"tool\": \"fs_write\", \"args\": {\"content\": \"foobar\", \"path\": \"/foo\"}, \"reason\": \"simple write\", \"depends_on\": [], \"ordering_key\": null}], \"task_signal\": null}}\n",
+      "body_source": "verbatim-recorded",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 9,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024",
+        "perception_bytes": 13719
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:44705",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+        "captured_at_america_new_york": "2026-12-03T11:55:18.216182-05:00",
+        "latency_ms": 3897048,
+        "http_status": 200,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024"
+      }
+    },
+    {
+      "item_id": "c2-depends-on-chain-3",
+      "workload": "depends-on-chain",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 9,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:40261",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-03T13:00:51.273861-05:00",
+        "latency_ms": 600101,
+        "detail": "RuntimeError: chunked delivery turn 1 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-depends-on-chain-3",
+      "workload": "depends-on-chain",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 9,
+        "request_digest": "sha256:daa1b283acdf37c0a8a2b556b40a9044f5b68c30b2c405e003eaf4a1d356e024"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:40261",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-03T13:15:18.339750-05:00",
+        "latency_ms": 866868,
+        "detail": "RuntimeError: chunked delivery turn 2 of 14 transport-failed: TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-perception-truncation-0",
+      "workload": "perception-truncation",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 10,
+        "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:40261",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-03T14:20:00.141541-05:00",
+        "latency_ms": 3881475,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-perception-truncation-0",
+      "workload": "perception-truncation",
+      "cycle": 0,
+      "body": "version 1\n",
+      "body_source": "verbatim-recorded",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 10,
+        "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee",
+        "perception_bytes": 13993
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:34565",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "residency_state": "not-applicable \u2014 no residency guard on this capture (SI-136 baseline serving spawned by the harness; liveness is the /v1/models discovery plus per-attempt transport outcomes)",
+        "captured_at_america_new_york": "2026-12-03T15:51:57.546344-05:00",
+        "latency_ms": 3654981,
+        "http_status": 200,
+        "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee"
+      }
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 10,
+        "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:34565",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-03T16:49:07.332739-05:00",
+        "latency_ms": 3429718,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 10,
+        "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:38783",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-03T18:17:53.882287-05:00",
+        "latency_ms": 3352883,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 10,
+        "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:48573",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-03T22:49:56.738615-05:00",
+        "latency_ms": 3792314,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 10,
+        "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:48573",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-03T23:47:47.720614-05:00",
+        "latency_ms": 3470776,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 10,
+        "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:41339",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-04T01:52:16.890017-05:00",
+        "latency_ms": 3767240,
+        "detail": "TimeoutError: timed out"
+      }
+    },
+    {
+      "item_id": "c2-perception-truncation-1",
+      "workload": "perception-truncation",
+      "cycle": 0,
+      "body": null,
+      "transport_failed": true,
+      "body_source": "none \u2014 transport failure, no response",
+      "prompt_ref": {
+        "bundle": "/home/hatch/workspace/si145-runs/fs-baseline-2/run/capture/fs-state",
+        "task_seq": 10,
+        "request_digest": "sha256:ae8d54b99dbc2ec3d9271b47f2fbd10896c0b0ca863d29f06f5fd33e63760fee"
+      },
+      "provenance": {
+        "capture": "SI-79 live gateway capture (capture only; no admission, no execution, no gate verdict)",
+        "inference_base": "http://127.0.0.1:51829",
+        "served_model_id": "/home/hatch/workspace/models/imagine-v13-Q4_K_M.gguf",
+        "residency_seq": null,
+        "captured_at_america_new_york": "2026-12-04T03:58:15.925905-05:00",
+        "latency_ms": 3913070,
+        "detail": "TimeoutError: timed out"
+      }
+    }
+  ]
+}
