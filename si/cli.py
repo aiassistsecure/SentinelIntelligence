@@ -20,6 +20,7 @@
     si gaia-resume <path> [--drain] [--json]  (SI-131: RESUME-1 resume-from-journal — a fresh process folds the bundle's journal and reports exactly where work stopped (tip, chain, per-task queued/claimed/executed/terminal); with --drain it continues draining the journal's own queue through the existing Drainer. Single-node, same bundle — not cross-machine, not a fleet)
     si gaia-cost <path> [--json]  (SI-134: COST-1 cost accounting from the journal — a read-only rollup in the units the journal actually carries: intent/verdict/outcome counts per task, per tool, and in total, executor wall time from genuine tool_result records, gateway-reported tokens and client-observed latency from gaia_proposal_response records. Quantities the journal does not record — money first among them — are named NOT RECORDED, never estimated. Not billing, not pricing, not a budget system)
     si gaia-residency-watch (--once URL | --journal <path> URL) [--json]  (SI-156: RESIDENCY-WATCH-1 — the gaia node's residency state from its own /gaia/v1/residency payload: models and states as reported, and the inference endpoint only where the payload carries one — the live payload carries no port or endpoint field for any model, so none is reported or invented. --once polls and prints read-only; --journal appends one residency_watch entry to the bundle's journal, marked changed/unchanged against the previous journaled snapshot. It restarts nothing and changes no residency)
+    si gaia-eval-rollup [--runs-dir DIR ...] [--json]  (SI-155: EVAL-TELEMETRY-ROLLUP — one provenance table over every eval run's artifacts: each run's own status, N, parse_ok, rate, per-workload counts, hashes, si_commit and capture counts, carried verbatim from its own results/capture-log. Read-only. Rows are NEVER pooled — no combined N, no pooled rate; a missing run directory is a MISSING row with the reason; a run with a capture log but no final results is INCOMPLETE, never graded; a field the artifacts do not record is printed not recorded, never derived)
     si gaia-mcp <path>  (SI-121: MCP-1 Gaia MCP server — stdio JSON-RPC, stdlib only; two read-only tools plus gaia_submit_intent in escalate-only shadow form: verdict journaled, never executed)
     si gaia-mcp-call [<path>] (--command CMD [--server-arg A]... | --url URL) [--list] [--tool T] [--args JSON] [--reason R]  (SI-132: MCP-CLIENT-1 Gaia MCP client — stdio JSON-RPC, stdlib only; SI-140: --url selects the HTTP/SSE transport instead of --command; --list discovers an external server's tools; a governed call journals the invocation as an mcp.call intent priced by the real gate and does NOT call the server: verdict journaled, never executed by the call itself; SI-157: --resource URI instead proposes a governed mcp.read_resource intent, same discipline)
     si gaia-mcp-exec <path> <intent_seq> (--command CMD [--server-arg A]... | --url URL) --operator NAME  (SI-138: MCP-EXEC-1 governed MCP execution — an explicit operator act that executes ONE journaled mcp.call intent exactly once over the SI-132 stdio transport or the SI-140 HTTP/SSE transport, only under a journaled admit-after-review resolution (SI-92/SI-113); tool and arguments are read from the journal (no --tool/--args flags exist); the server command/URL is operator-supplied config, checked against the journaled server label; the outcome is journaled as a tool_result)
@@ -788,6 +789,24 @@ def cmd_gaia_residency_watch(args) -> int:
     return execute(args)
 
 
+def cmd_gaia_eval_rollup(args) -> int:
+    """`si gaia-eval-rollup` (SI-155, EVAL-TELEMETRY-
+    ROLLUP): one provenance table over every eval run's
+    artifacts — each run's own status, N, parse_ok,
+    rate, per-workload parse counts, task-set and
+    corpus hashes, si_commit fingerprint and capture
+    counts, carried verbatim from its own results
+    document and capture log. Read-only: it writes
+    nothing and grades nothing. Rows are never pooled;
+    missing runs are MISSING rows with the reason;
+    incomplete runs are INCOMPLETE, never graded;
+    unrecorded fields are named not recorded, never
+    derived. The implementation lives in
+    si.gaia.eval_rollup; this is its wiring."""
+    from si.gaia.eval_rollup import execute
+    return execute(args)
+
+
 def cmd_gaia_mcp(args) -> int:
     """`si gaia-mcp` (SI-121, MCP-1): the Gaia MCP server —
     a minimal MCP JSON-RPC 2.0 server over stdio (stdlib
@@ -1546,6 +1565,30 @@ def build_parser() -> argparse.ArgumentParser:
                       metavar="SECONDS",
                       help="poll timeout (default 10)")
     pgrw.set_defaults(func=cmd_gaia_residency_watch)
+
+    pger = sub.add_parser("gaia-eval-rollup",
+                          help="SI-155/EVAL-TELEMETRY-"
+                               "ROLLUP: one provenance "
+                               "table over every eval "
+                               "run's artifacts — each "
+                               "run's own numbers, "
+                               "carried verbatim. "
+                               "Read-only. Rows are "
+                               "never pooled; missing "
+                               "runs are reported "
+                               "missing; incomplete "
+                               "runs are reported "
+                               "incomplete, never "
+                               "graded.")
+    pger.add_argument("--runs-dir", action="append",
+                      default=None, metavar="DIR",
+                      help="a series directory to read "
+                           "(repeatable); defaults to "
+                           "the known workspace run "
+                           "directories")
+    pger.add_argument("--json", action="store_true",
+                      help="print the rollup as JSON")
+    pger.set_defaults(func=cmd_gaia_eval_rollup)
 
     pgmcp = sub.add_parser("gaia-mcp", help="SI-121/MCP-1: "
                                             "the Gaia MCP "
