@@ -19,6 +19,7 @@
     si gaia-diff <path> <seq_a> <seq_b> [--task SEQ] [--json]  (SI-118: DIFFVIEW-1 checkpoint diff view — read-only diff of journaled state between two journal prefixes)
     si gaia-resume <path> [--drain] [--json]  (SI-131: RESUME-1 resume-from-journal — a fresh process folds the bundle's journal and reports exactly where work stopped (tip, chain, per-task queued/claimed/executed/terminal); with --drain it continues draining the journal's own queue through the existing Drainer. Single-node, same bundle — not cross-machine, not a fleet)
     si gaia-cost <path> [--json]  (SI-134: COST-1 cost accounting from the journal — a read-only rollup in the units the journal actually carries: intent/verdict/outcome counts per task, per tool, and in total, executor wall time from genuine tool_result records, gateway-reported tokens and client-observed latency from gaia_proposal_response records. Quantities the journal does not record — money first among them — are named NOT RECORDED, never estimated. Not billing, not pricing, not a budget system)
+    si gaia-residency-watch (--once URL | --journal <path> URL) [--json]  (SI-156: RESIDENCY-WATCH-1 — the gaia node's residency state from its own /gaia/v1/residency payload: models and states as reported, and the inference endpoint only where the payload carries one — the live payload carries no port or endpoint field for any model, so none is reported or invented. --once polls and prints read-only; --journal appends one residency_watch entry to the bundle's journal, marked changed/unchanged against the previous journaled snapshot. It restarts nothing and changes no residency)
     si gaia-mcp <path>  (SI-121: MCP-1 Gaia MCP server — stdio JSON-RPC, stdlib only; two read-only tools plus gaia_submit_intent in escalate-only shadow form: verdict journaled, never executed)
     si gaia-mcp-call [<path>] (--command CMD [--server-arg A]... | --url URL) [--list] [--tool T] [--args JSON] [--reason R]  (SI-132: MCP-CLIENT-1 Gaia MCP client — stdio JSON-RPC, stdlib only; SI-140: --url selects the HTTP/SSE transport instead of --command; --list discovers an external server's tools; a governed call journals the invocation as an mcp.call intent priced by the real gate and does NOT call the server: verdict journaled, never executed by the call itself)
     si gaia-mcp-exec <path> <intent_seq> (--command CMD [--server-arg A]... | --url URL) --operator NAME  (SI-138: MCP-EXEC-1 governed MCP execution — an explicit operator act that executes ONE journaled mcp.call intent exactly once over the SI-132 stdio transport or the SI-140 HTTP/SSE transport, only under a journaled admit-after-review resolution (SI-92/SI-113); tool and arguments are read from the journal (no --tool/--args flags exist); the server command/URL is operator-supplied config, checked against the journaled server label; the outcome is journaled as a tool_result)
@@ -764,6 +765,28 @@ def cmd_gaia_cost(args) -> int:
     return execute(args)
 
 
+def cmd_gaia_residency_watch(args) -> int:
+    """`si gaia-residency-watch` (SI-156, RESIDENCY-WATCH-1):
+    the gaia node's residency state from data — one poll of
+    the node's own GET /gaia/v1/residency payload, reported
+    as reported: per model, name and state, and the
+    inference endpoint only where the payload carries one.
+    The live payload carries no port or endpoint field for
+    any model, so the report says so plainly — no port is
+    scraped from the node's log, guessed, or invented.
+    --once prints the report and journals nothing;
+    --journal <bundle> additionally appends ONE
+    residency_watch entry to the bundle's journal (existing
+    machinery, manifest re-anchored), marked changed with
+    its transitions against the previous journaled
+    snapshot, or unchanged. Fail closed: a failed poll
+    journals nothing. The tool restarts nothing and changes
+    no residency. The implementation lives in
+    si.gaia.residency_watch; this is its wiring."""
+    from si.gaia.residency_watch import execute
+    return execute(args)
+
+
 def cmd_gaia_mcp(args) -> int:
     """`si gaia-mcp` (SI-121, MCP-1): the Gaia MCP server —
     a minimal MCP JSON-RPC 2.0 server over stdio (stdlib
@@ -1469,6 +1492,42 @@ def build_parser() -> argparse.ArgumentParser:
                              "it in SI_GAIA_COST_RATES_FILE); "
                              "no rates are defaulted")
     pgcost.set_defaults(func=cmd_gaia_cost)
+
+    pgrw = sub.add_parser("gaia-residency-watch",
+                          help="SI-156/RESIDENCY-WATCH-1: "
+                               "the gaia node's residency "
+                               "state from its own "
+                               "/gaia/v1/residency payload — "
+                               "models and states as "
+                               "reported; the inference "
+                               "endpoint only where the "
+                               "payload carries one (the "
+                               "live payload carries no port "
+                               "field, so none is reported "
+                               "or invented). --once polls "
+                               "and prints; --journal "
+                               "<bundle> appends one "
+                               "residency_watch journal "
+                               "entry.")
+    pgrw.add_argument("--once", default=None, metavar="URL",
+                      help="poll the residency base URL once "
+                           "and print the report (read-only)")
+    pgrw.add_argument("--journal", default=None,
+                      metavar="BUNDLE",
+                      help="poll and append one "
+                           "residency_watch entry to this "
+                           "bundle's journal (the base URL is "
+                           "the positional argument)")
+    pgrw.add_argument("url", nargs="?", default=None,
+                      help="residency base URL (with "
+                           "--journal, or as a bare --once "
+                           "poll)")
+    pgrw.add_argument("--json", action="store_true",
+                      help="print the report as JSON")
+    pgrw.add_argument("--timeout", type=float, default=10.0,
+                      metavar="SECONDS",
+                      help="poll timeout (default 10)")
+    pgrw.set_defaults(func=cmd_gaia_residency_watch)
 
     pgmcp = sub.add_parser("gaia-mcp", help="SI-121/MCP-1: "
                                             "the Gaia MCP "
