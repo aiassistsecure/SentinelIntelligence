@@ -288,11 +288,16 @@ def test_capture_collapse_abort_leaves_budget_unspent(tmp_path):
                  on_progress=lambda c, lg: snapshots.append(
                      (c, lg)))
     assert "no attempt spent" in str(excinfo.value)
-    # Nothing was ever recorded: no progress payload, so
-    # no capture-log entry and no corpus item exists for
+    # No capture-log entry and no corpus item exists for
     # the aborted attempt — on resume its budget is the
-    # full original budget, re-derived from the log.
-    assert snapshots == []
+    # full original budget, re-derived from the log's
+    # entries. (SI-152: the progress payloads now carry
+    # the halt itself under "rate_guard_halts" — a halt
+    # record, not an entry; the SI-152 suite pins that
+    # shape. The unspent accounting here is unchanged.)
+    assert snapshots
+    assert all(lg["entries"] == [] for _c, lg in snapshots)
+    assert all(c["items"] == [] for c, _lg in snapshots)
     assert guard.summary()["aborts"] == 1
 
 
