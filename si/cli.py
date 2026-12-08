@@ -21,8 +21,9 @@
     si gaia-cost <path> [--json]  (SI-134: COST-1 cost accounting from the journal — a read-only rollup in the units the journal actually carries: intent/verdict/outcome counts per task, per tool, and in total, executor wall time from genuine tool_result records, gateway-reported tokens and client-observed latency from gaia_proposal_response records. Quantities the journal does not record — money first among them — are named NOT RECORDED, never estimated. Not billing, not pricing, not a budget system)
     si gaia-residency-watch (--once URL | --journal <path> URL) [--json]  (SI-156: RESIDENCY-WATCH-1 — the gaia node's residency state from its own /gaia/v1/residency payload: models and states as reported, and the inference endpoint only where the payload carries one — the live payload carries no port or endpoint field for any model, so none is reported or invented. --once polls and prints read-only; --journal appends one residency_watch entry to the bundle's journal, marked changed/unchanged against the previous journaled snapshot. It restarts nothing and changes no residency)
     si gaia-mcp <path>  (SI-121: MCP-1 Gaia MCP server — stdio JSON-RPC, stdlib only; two read-only tools plus gaia_submit_intent in escalate-only shadow form: verdict journaled, never executed)
-    si gaia-mcp-call [<path>] (--command CMD [--server-arg A]... | --url URL) [--list] [--tool T] [--args JSON] [--reason R]  (SI-132: MCP-CLIENT-1 Gaia MCP client — stdio JSON-RPC, stdlib only; SI-140: --url selects the HTTP/SSE transport instead of --command; --list discovers an external server's tools; a governed call journals the invocation as an mcp.call intent priced by the real gate and does NOT call the server: verdict journaled, never executed by the call itself)
+    si gaia-mcp-call [<path>] (--command CMD [--server-arg A]... | --url URL) [--list] [--tool T] [--args JSON] [--reason R]  (SI-132: MCP-CLIENT-1 Gaia MCP client — stdio JSON-RPC, stdlib only; SI-140: --url selects the HTTP/SSE transport instead of --command; --list discovers an external server's tools; a governed call journals the invocation as an mcp.call intent priced by the real gate and does NOT call the server: verdict journaled, never executed by the call itself; SI-157: --resource URI instead proposes a governed mcp.read_resource intent, same discipline)
     si gaia-mcp-exec <path> <intent_seq> (--command CMD [--server-arg A]... | --url URL) --operator NAME  (SI-138: MCP-EXEC-1 governed MCP execution — an explicit operator act that executes ONE journaled mcp.call intent exactly once over the SI-132 stdio transport or the SI-140 HTTP/SSE transport, only under a journaled admit-after-review resolution (SI-92/SI-113); tool and arguments are read from the journal (no --tool/--args flags exist); the server command/URL is operator-supplied config, checked against the journaled server label; the outcome is journaled as a tool_result)
+    si gaia-mcp-exec-resource <path> <intent_seq> (--command CMD [--server-arg A]... | --url URL) --operator NAME  (SI-157: MCP-RESOURCES-1 governed MCP resource execution — the SI-138 act for resources: executes ONE journaled mcp.read_resource intent exactly once (one resources/read with the journaled URI; no --uri flag exists), only under a journaled admit-after-review resolution; the journaled URI must still be offered by the connected server; the outcome is journaled as a tool_result with the contents hashed and sized)
     si gaia-backend-probe [--url URL] [--model M] [--timeout S] [--json]  (SI-133: BACKEND-1 backend adapter probe — resolves the ONE backend config surface (argument > SI_GAIA_BACKEND_* env > default http://127.0.0.1:11434/v1) and probes the configured OpenAI-compatible endpoint via GET /models; the API key value is never printed, only whether the named env var is set)
     si gaia-export <path> [--from SEQ] [--to SEQ] [--out FILE]  (SI-122: EXPORT-1 verifiable run export — one self-contained file carrying a journal window plus the chain data to re-verify it offline; strictly read-only on the bundle)
     si gaia-verify-export <file>  (SI-122: EXPORT-1 offline verifier — recomputes the journal hash chain over an export file alone, no bundle opened; exit non-zero on any mismatch)
@@ -837,6 +838,23 @@ def cmd_gaia_mcp_exec(args) -> int:
     return execute(args)
 
 
+def cmd_gaia_mcp_exec_resource(args) -> int:
+    """`si gaia-mcp-exec-resource` (SI-157, MCP-RESOURCES-1):
+    the governed MCP resource execution act — an explicit
+    operator act that executes ONE journaled
+    mcp.read_resource intent (SI-157) exactly once over the
+    SI-132 stdio transport or the SI-140 HTTP/SSE transport
+    (--url), only under a journaled admit-after-review
+    resolution (SI-92/SI-113). The resource URI is read
+    from the journal — this command has no --uri flag; the
+    server command/URL is operator-supplied config (the
+    journal holds only the server label, checked against
+    the handshake). The implementation lives in
+    si.gaia.mcp_resource_exec; this is its wiring."""
+    from si.gaia.mcp_resource_exec import execute
+    return execute(args)
+
+
 def cmd_gaia_backend_probe(args) -> int:
     """`si gaia-backend-probe` (SI-133, BACKEND-1): resolve
     the ONE backend config surface — base URL, model,
@@ -1629,6 +1647,11 @@ def build_parser() -> argparse.ArgumentParser:
     pgmcpc.add_argument("--tool", default=None,
                         help="the discovered tool to invoke "
                              "(governed calls only)")
+    pgmcpc.add_argument("--resource", default=None,
+                        help="the discovered resource URI to "
+                             "propose reading (SI-157 governed "
+                             "resource reads only; takes no "
+                             "--tool/--args)")
     pgmcpc.add_argument("--args", default=None,
                         help="the tool's arguments, as a JSON "
                              "object string (default: {})")
@@ -1730,6 +1753,75 @@ def build_parser() -> argparse.ArgumentParser:
     pgmcp.add_argument("--json", action="store_true",
                        help="print the report as JSON")
     pgmcp.set_defaults(func=cmd_gaia_mcp_exec)
+
+    pgmcpr = sub.add_parser("gaia-mcp-exec-resource",
+                            help="SI-157/MCP-RESOURCES-1: "
+                                 "governed MCP resource "
+                                 "execution — an explicit "
+                                 "operator act that executes "
+                                 "ONE journaled "
+                                 "mcp.read_resource intent "
+                                 "(SI-157) exactly once over "
+                                 "the SI-132 stdio transport "
+                                 "or the SI-140 HTTP/SSE "
+                                 "transport, only under a "
+                                 "journaled admit-after-review "
+                                 "resolution (SI-92/SI-113); "
+                                 "the resource URI is read "
+                                 "from the journal (no --uri "
+                                 "flag exists); the server "
+                                 "command/URL is operator-"
+                                 "supplied config, checked "
+                                 "against the journaled server "
+                                 "label; the journaled URI must "
+                                 "still be offered; the "
+                                 "outcome is journaled as a "
+                                 "tool_result.")
+    pgmcpr.add_argument("path",
+                        help="bundle directory (the bundle "
+                             "the governed resource read was "
+                             "journaled in)")
+    pgmcpr.add_argument("intent_seq", type=int,
+                        help="journal sequence of the "
+                             "mcp.read_resource intent's "
+                             "self-edit (the escalation "
+                             "identity used by si "
+                             "gaia-escalation)")
+    pgmcpr.add_argument("--server", default=None,
+                        help="assertion of the server's "
+                             "label: must equal the label "
+                             "journaled with the intent "
+                             "(default: read the label from "
+                             "the journal and check the "
+                             "handshake against it)")
+    _mcpr_transport = pgmcpr.add_mutually_exclusive_group(
+        required=True)
+    _mcpr_transport.add_argument(
+        "--command",
+        help="the external server's executable "
+             "(operator-supplied config — the "
+             "journal does not hold it; stdio transport)")
+    _mcpr_transport.add_argument(
+        "--url", default=None,
+        help="the external server's MCP endpoint URL "
+             "(operator-supplied config — the journal "
+             "does not hold it; SI-140 HTTP/SSE transport, "
+             "http or https, no userinfo)")
+    pgmcpr.add_argument("--server-arg", action="append",
+                        default=[], metavar="ARG",
+                        help="one argument word for the server "
+                             "command; repeatable (use the "
+                             "--server-arg=-m form for a word "
+                             "starting with '-')")
+    pgmcpr.add_argument("--operator", default=None,
+                        help="operator name recorded on the "
+                             "execution (required)")
+    pgmcpr.add_argument("--timeout", type=float, default=30.0,
+                        help="per-request timeout in seconds "
+                             "(default: 30)")
+    pgmcpr.add_argument("--json", action="store_true",
+                        help="print the report as JSON")
+    pgmcpr.set_defaults(func=cmd_gaia_mcp_exec_resource)
 
     pgbp = sub.add_parser("gaia-backend-probe", help="SI-133/"
                                                      "BACKEND-1: "
