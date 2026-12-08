@@ -84,6 +84,29 @@ descriptive spread (min/max/mean) of the repeats' rates.
 Absent or 1 is exactly the single-run behaviour above.
 See docs/SI-150-eval-repeat.md.
 
+SI-154 chunked journal delivery: ``candidate.chunked_delivery``
+(``true``, or ``{"perception_chunk_bytes": N}``) opts a
+journal-mode run into SI-145's chunked perception
+delivery — the canonical request's perception text is
+delivered across a multi-turn conversation within each
+attempt via the same ``chunked_delivery`` seam of
+:func:`si.gaia.conformance_capture.capture_corpus` the
+fs-baseline-2 series uses, so no single request carries
+the whole prompt's prefill. Absent/off is the historical
+single POST, byte for byte. A chunked journal run is a
+NEW series (:data:`SERIES_JOURNAL_CHUNKED`): its scores
+are NOT comparable to SI-123's single-request series as
+if same-series, the series name and the non-comparability
+statement ride in the results document's candidate
+identity, provenance and slice string, and the resume
+guards refuse persisted state from the other side of the
+boundary in both directions. ``candidate.rate_guard``
+(SI-148) may arm the rate guard for a chunked journal
+run, exactly as in the fs series; naming it without
+chunked delivery refuses — a guard with no chunked
+delivery would silently measure nothing. See
+docs/SI-154-journal-chunked.md.
+
 Config (JSON)::
 
     {"candidate": {"inference_base": "http://127.0.0.1:PORT",
@@ -123,8 +146,20 @@ from si.gaia.conformance import V2_WORKLOADS
 from si.gaia.conformance_capture import D_C1, capture_corpus
 from si.gaia.preflight import register_candidate
 from si.gaia.propose_measure import REPLAY_WORKLOADS_V2
+from si.gaia.rate_guard import RateGuard
 
 SLICE = "SI-123 (EVAL-1 public eval harness v0)"
+
+#: The journal candidate's successor series (SI-154,
+#: docs/SI-154-journal-chunked.md): the journal mode
+#: re-founded on chunked perception delivery (SI-145's
+#: mechanism, carried into the journal capture path).
+#: Selected explicitly via ``candidate.chunked_delivery``
+#: in the eval config (or named by
+#: ``candidate.series == SERIES_JOURNAL_CHUNKED`` with
+#: chunked delivery on); absent is the SI-123 series'
+#: single-request delivery, never a silent series switch.
+SERIES_JOURNAL_CHUNKED = "journal-chunked-1"
 
 #: The D-C1 bar, stated exactly (Mark, 2026-11-02, the SI-78
 #: proposal adopted as-is): rate >= 0.80 over N >= 30, >= 5
@@ -286,6 +321,183 @@ def _resolve_registration(candidate_cfg: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# SI-154 — chunked perception delivery for journal-mode runs
+# ---------------------------------------------------------------------------
+
+#: The non-comparability statement for the journal-chunked
+#: series, stated once and carried into the results
+#: document's provenance and summary: the boundary travels
+#: with the score (the SI-145 §2 pattern).
+JOURNAL_CHUNKED_COMPARABILITY = (
+    "NOT comparable to the SI-123 series as if "
+    "same-series: the task set, perception assembly and "
+    "grader are identical, but the candidate's delivery "
+    "differs (chunked, multi-turn — SI-145's mechanism "
+    "carried into the journal path by SI-154) and the "
+    "corpus instance and budgets are this series' own "
+    "(docs/SI-154-journal-chunked.md §2)")
+
+
+def _resolve_chunked_delivery(candidate_cfg: dict, log):
+    """Resolve SI-154's journal-mode chunked delivery.
+
+    Returns ``(chunked_delivery, chunk_bytes)``: the
+    callable :func:`capture_corpus` consumes (bound via
+    :func:`si.gaia.eval_baselines.make_chunked_delivery` —
+    the SI-145 driver itself, not a re-implementation),
+    or ``(None, None)`` when chunked delivery is off, in
+    which case the journal path is the historical single
+    POST byte for byte.
+
+    Selection is explicit and fails closed, in the
+    SI-145 series style:
+
+    - ``candidate.chunked_delivery`` absent / ``false`` /
+      ``None`` is off. ``true`` is on with the SI-145
+      default cap (:data:`si.gaia.eval_baselines.PERCEPTION_CHUNK_BYTES`,
+      768 bytes). A dict is on, with
+      ``perception_chunk_bytes`` naming the cap (default
+      the same 768); any other key, or a cap that is not
+      a positive integer, refuses — a mis-typed delivery
+      config must never silently become the single POST
+      or a different chunking.
+    - ``candidate.rate_guard`` (SI-148: ``true`` or a
+      dict of :class:`RateGuard` kwargs) arms the shared
+      rate guard for the chunked delivery, exactly as in
+      the fs series. Naming it while chunked delivery is
+      off refuses: the guard measures delivery turns, so
+      unchunked it would silently measure nothing.
+    - ``candidate.series`` naming anything but
+      :data:`SERIES_JOURNAL_CHUNKED` refuses in journal
+      mode (``fs-baseline-2`` is the plain-filesystem
+      runner's series; an unknown name is unknown), and
+      naming this series while chunked delivery is off
+      refuses: the series IS its delivery condition, so
+      the name without the condition would mislabel a
+      single-request run."""
+    raw = candidate_cfg.get("chunked_delivery")
+    chunk_bytes = None
+    if raw is None or raw is False:
+        on = False
+    elif raw is True:
+        on = True
+    elif isinstance(raw, dict):
+        unknown = set(raw) - {"perception_chunk_bytes"}
+        if unknown:
+            raise EvalRefused(
+                f"candidate.chunked_delivery names unknown "
+                f"keys {sorted(unknown)} — the journal "
+                f"chunked delivery (SI-154) knows only "
+                f"'perception_chunk_bytes'")
+        on = True
+        chunk_bytes = raw.get("perception_chunk_bytes")
+    else:
+        raise EvalRefused(
+            f"candidate.chunked_delivery must be true or "
+            f"a dict naming perception_chunk_bytes "
+            f"(absent/false = the SI-123 single-request "
+            f"delivery); got {raw!r}")
+    series = candidate_cfg.get("series")
+    if series is not None and series != SERIES_JOURNAL_CHUNKED:
+        raise EvalRefused(
+            f"candidate series {series!r} cannot name a "
+            f"journal-mode run — the only successor series "
+            f"the journal path knows is "
+            f"{SERIES_JOURNAL_CHUNKED!r} (SI-154); "
+            f"'fs-baseline-2' belongs to the "
+            f"plain-filesystem runner (SI-145)")
+    if series == SERIES_JOURNAL_CHUNKED and not on:
+        raise EvalRefused(
+            f"series {SERIES_JOURNAL_CHUNKED!r} is "
+            f"defined by chunked perception delivery "
+            f"(SI-154) — set candidate.chunked_delivery; "
+            f"the series name without its delivery "
+            f"condition would mislabel a single-request "
+            f"run as a chunked-series run")
+    guard_cfg = candidate_cfg.get("rate_guard")
+    if not on:
+        if guard_cfg:
+            raise EvalRefused(
+                "candidate.rate_guard (SI-148) measures "
+                "chunked-delivery turns; with chunked "
+                "delivery off it would silently measure "
+                "nothing — set candidate.chunked_delivery "
+                "(SI-154) to arm it in a journal-mode run")
+        return None, None
+    # Deferred import, as for the SI-136 mode dispatch:
+    # eval_baselines imports this module, so the binding
+    # is resolved here rather than at module level.
+    from si.gaia.eval_baselines import (
+        PERCEPTION_CHUNK_BYTES, make_chunked_delivery)
+    if chunk_bytes is None:
+        chunk_bytes = PERCEPTION_CHUNK_BYTES
+    if isinstance(chunk_bytes, bool) \
+            or not isinstance(chunk_bytes, int) \
+            or chunk_bytes < 1:
+        raise EvalRefused(
+            f"perception_chunk_bytes must be a positive "
+            f"integer (SI-145's default is "
+            f"{PERCEPTION_CHUNK_BYTES}); got "
+            f"{chunk_bytes!r}")
+    if guard_cfg:
+        guard = RateGuard(**(
+            guard_cfg if isinstance(guard_cfg, dict)
+            else {}))
+        log(f"rate guard armed (SI-148): floor "
+            f"{guard.floor_tok_s} tok/s, sustained "
+            f"{guard.sustained_turns} turns")
+        return make_chunked_delivery(
+            chunk_bytes, rate_guard=guard), chunk_bytes
+    return make_chunked_delivery(chunk_bytes), chunk_bytes
+
+
+def _check_chunked_resume_boundary(resume_log, *, chunked_on: bool,
+                                   out_dir: str):
+    """The SI-154 resume guard, both directions, priced
+    before any attempt is spent (the SI-145 §3 pattern):
+    a chunked journal run refuses persisted state whose
+    capture entries lack the chunked-delivery record —
+    that state belongs to the SI-123 single-request
+    series — and a single-request run refuses persisted
+    state whose entries carry it, for the mirror reason.
+    Within one side of the boundary, resume is the
+    campaign's unchanged discipline."""
+    if resume_log is None:
+        return
+    entries = resume_log.get("entries") or []
+    if chunked_on:
+        stale = [e for e in entries
+                 if "chunked_delivery" not in e]
+        if stale:
+            raise EvalRefused(
+                f"series {SERIES_JOURNAL_CHUNKED!r} "
+                f"refuses to resume the persisted state "
+                f"in {out_dir}: {len(stale)} capture "
+                f"entries carry no chunked-delivery "
+                f"record — that state belongs to the "
+                f"SI-123 single-request series, and the "
+                f"two series' corpora never mix under one "
+                f"name (docs/SI-154-journal-chunked.md "
+                f"§3); point the run at an empty "
+                f"directory")
+    else:
+        foreign = [e for e in entries
+                   if "chunked_delivery" in e]
+        if foreign:
+            raise EvalRefused(
+                f"a single-request (SI-123 series) run "
+                f"refuses to resume the persisted state "
+                f"in {out_dir}: {len(foreign)} capture "
+                f"entries carry a chunked-delivery record "
+                f"— that state belongs to series "
+                f"{SERIES_JOURNAL_CHUNKED!r} (SI-154), "
+                f"and the two series' corpora never mix "
+                f"under one name "
+                f"(docs/SI-154-journal-chunked.md §3); "
+                f"point the run at an empty directory")
+
+
+# ---------------------------------------------------------------------------
 # Grading — the separate process
 # ---------------------------------------------------------------------------
 
@@ -398,6 +610,31 @@ def render_summary(results: dict) -> str:
         f"{results['harness']['task_set']['task_set_hash']}",
         f"- Status: {results['status']}",
         "",
+    ]
+    delivery = cand.get("delivery")
+    if delivery:
+        # SI-154: a chunked-delivery run names its series
+        # and its non-comparability in the summary itself,
+        # so the boundary travels with the human-readable
+        # record too. Only the journal-chunked path sets
+        # candidate "delivery"; every other summary is
+        # unchanged.
+        lines += [
+            "## Series",
+            "",
+            f"- Series: {cand.get('series')} — chunked "
+            f"perception delivery "
+            f"(perception_chunk_bytes="
+            f"{delivery.get('perception_chunk_bytes')}, "
+            f"delivery turns capped at "
+            f"{delivery.get('delivery_max_tokens')} "
+            f"tokens, ungraded; the final turn's "
+            f"response is the graded response)",
+            f"- Comparability: "
+            f"{delivery.get('comparability')}",
+            "",
+        ]
+    lines += [
         "## D-C1 aggregate",
         "",
         f"Bar: {dc1['bar_text']}.",
@@ -518,6 +755,13 @@ def _run_eval_once(config: dict, out_dir: str, *,
             run_baseline_eval
         return run_baseline_eval(
             config, out_dir, transport=transport, log=log)
+    # SI-154: journal-mode chunked delivery selection —
+    # resolved (and refused, when misapplied) BEFORE any
+    # directory is created or attempt spent. Off is
+    # (None, None): the SI-123 path below, unchanged.
+    chunked_delivery, chunk_bytes = \
+        _resolve_chunked_delivery(candidate_cfg, log)
+    chunked_on = chunked_delivery is not None
     fixture = bool(candidate_cfg.get("fixture"))
     started = _now_ny().isoformat()
     if fixture:
@@ -564,6 +808,12 @@ def _run_eval_once(config: dict, out_dir: str, *,
         log(f"si-eval: resuming from the persisted corpus "
             f"in {out_dir} (fixed_n="
             f"{resume_corpus.get('fixed_n')})")
+    # SI-154 resume guard, both directions: persisted
+    # state from the other side of the delivery boundary
+    # is refused before capture resumes (see
+    # _check_chunked_resume_boundary).
+    _check_chunked_resume_boundary(
+        resume_log, chunked_on=chunked_on, out_dir=out_dir)
 
     corpus, capture_log = capture_corpus(
         os.path.join(out_dir, "capture"),
@@ -581,7 +831,8 @@ def _run_eval_once(config: dict, out_dir: str, *,
         fleet_model=candidate_cfg.get("fleet_model"),
         served_gguf_path=candidate_cfg.get("gguf_path"),
         spawn_template_file=candidate_cfg.get(
-            "spawn_template_file"))
+            "spawn_template_file"),
+        chunked_delivery=chunked_delivery)
     _persist(corpus, capture_log)
     record_path = os.path.join(out_dir, "record.json")
     record = grade_corpus_subprocess(corpus_path, record_path)
@@ -625,11 +876,69 @@ def _run_eval_once(config: dict, out_dir: str, *,
             "registration + pre-flight records, and "
             "timestamps carried here"),
     }
+    if chunked_on:
+        # SI-154: the series identity rides in the
+        # candidate identity, the provenance, and (below)
+        # the slice string, so the series boundary
+        # travels with the score — the SI-145 §2 pattern.
+        from si.gaia.eval_baselines import \
+            DELIVERY_MAX_TOKENS
+        candidate_identity["series"] = \
+            SERIES_JOURNAL_CHUNKED
+        candidate_identity["perception_chunk_bytes"] = \
+            chunk_bytes
+        candidate_identity["delivery"] = {
+            "mechanism": (
+                "chunked perception delivery (SI-145's "
+                "mechanism, carried into the journal "
+                "path by SI-154): the canonical request's "
+                "perception text is delivered across a "
+                "multi-turn conversation within each "
+                "attempt; delivery turns are "
+                "generation-capped and ungraded; the "
+                "final turn carries the last chunk + the "
+                "§8 contract instruction and its response "
+                "is the attempt's graded response"),
+            "perception_chunk_bytes": chunk_bytes,
+            "delivery_max_tokens": DELIVERY_MAX_TOKENS,
+            "comparability": JOURNAL_CHUNKED_COMPARABILITY,
+        }
+        provenance["series"] = {
+            "name": SERIES_JOURNAL_CHUNKED,
+            "slice": "SI-154 (JOURNAL-CHUNKED-1)",
+            "design": "docs/SI-154-journal-chunked.md",
+            "corpus_instance": (
+                "this run's own — the runner refuses "
+                "persisted state from the SI-123 "
+                "single-request series for this series, "
+                "and refuses this series' state to a "
+                "single-request run"),
+            "delivery": (
+                "chunked perception delivery "
+                f"(perception_chunk_bytes={chunk_bytes}, "
+                f"delivery_max_tokens="
+                f"{DELIVERY_MAX_TOKENS}) — the canonical "
+                "request's perception text delivered "
+                "across a multi-turn conversation within "
+                "each attempt; the final turn's response "
+                "is the graded response; per-attempt "
+                "delivery records ride in the capture "
+                "log"),
+            "comparability": JOURNAL_CHUNKED_COMPARABILITY,
+        }
     baselines = _baseline_entries(config, out_dir, log)
     results = build_results_doc(
         record, candidate_identity=candidate_identity,
         baselines=baselines, provenance=provenance,
         started_ny=started, finished_ny=_now_ny().isoformat())
+    if chunked_on:
+        results["slice"] = (
+            SLICE + " — journal SUCCESSOR series "
+            "journal-chunked-1 under SI-154 "
+            "(JOURNAL-CHUNKED-1): chunked perception "
+            "delivery — NOT comparable to the SI-123 "
+            "series as if same-series "
+            "(docs/SI-154-journal-chunked.md §2)")
     with open(os.path.join(out_dir, "results.json"), "w",
               encoding="utf-8") as fh:
         json.dump(results, fh, indent=2)
