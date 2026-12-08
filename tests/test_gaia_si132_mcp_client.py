@@ -478,7 +478,12 @@ def test_mcp_call_registration():
     assert "mcp.call" not in LIVE_TOOLS_B2
     assert "mcp.call" not in LIVE_TOOLS_B3
     assert "mcp.call" not in SEAM_CROSSING_TOOLS
-    assert MCP_TOOL_NAMES == frozenset({"mcp.call"})
+    # SI-157/MCP-RESOURCES-1 later registered exactly one
+    # further name in the same pattern (mcp.read_resource);
+    # the set pin records both, and mcp.call's own
+    # registration above is unchanged.
+    assert MCP_TOOL_NAMES == frozenset(
+        {"mcp.call", "mcp.read_resource"})
     assert set(REGISTRY) == set(RFC_V1_TOOL_NAMES) | set(
         HEARTH_SEAM_TOOL_NAMES) | set(MCP_TOOL_NAMES)
     # The args schema prices the invocation: server, tool,

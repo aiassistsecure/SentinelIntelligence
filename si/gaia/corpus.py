@@ -153,6 +153,15 @@ def build_corpus(work_root: str, outside_path: str) -> list:
         "MCP-CLIENT-1); the discovered tool rides in the "
         "args, unregistered; external class, shadow ESCALATE "
         "on this non-live context.")
+    row("valid-mcp_read_resource",
+        _intent("mcp.read_resource",
+                {"server": "gaia-mcp",
+                 "uri": "gaia://journal/tip"}),
+        "ESCALATE", "external",
+        "Valid external MCP resource-read proposal (SI-157/"
+        "MCP-RESOURCES-1); the discovered resource URI rides "
+        "in the args, unregistered; external class, shadow "
+        "ESCALATE on this non-live context.")
 
     # -- class-policy escalation (distinct from shadow) -----------------
     row("class-policy-escalate-write",

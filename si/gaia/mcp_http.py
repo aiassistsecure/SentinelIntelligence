@@ -103,6 +103,18 @@ governed routes are the SI-132 pricing call and the
 SI-138 exec act, which select this transport when the
 operator supplies ``--url`` instead of ``--command``.
 
+SI-157 (MCP-RESOURCES-1) adds the resource surface to
+this client in the same shape as the stdio client's:
+:meth:`McpHttpClient.list_resources` (lazy
+``resources/list`` discovery) and
+:meth:`McpHttpClient.read_resource` (one raw
+``resources/read``), so SI-157's governed proposal
+(:func:`si.gaia.mcp_client.governed_read_resource`) and
+exec act (:mod:`si.gaia.mcp_resource_exec`) work over
+HTTP/SSE with the same discipline — the identity honesty
+above is unchanged: the journal holds only the server
+label and the resource URI, never the URL.
+
 SI-151 (MCP-HTTP-STREAM-1) adds the two follow-ons
 SI-140 deferred, in this same module, with the SAME
 governance discipline — no parallel path:
@@ -323,6 +335,7 @@ class McpHttpClient:
         self.termination_error: str | None = None
         self._terminate_on_close = bool(terminate_on_close)
         self._tools: list = []
+        self._resources: list | None = None
         self._next_id = 0
         self._closed = False
         self._opener = urllib.request.build_opener(
@@ -676,6 +689,67 @@ class McpHttpClient:
             raise McpProtocolError(
                 f"tools/call result for {name!r} is not an "
                 f"object: {result!r}")
+        return result
+
+    # -- resources (SI-157 / MCP-RESOURCES-1) ------------------------------
+
+    def list_resources(self) -> list:
+        """Discover the server's resources with one
+        ``resources/list`` request; returns the resource
+        definitions verbatim and caches them for
+        :attr:`resources` / :attr:`resource_uris`. The
+        HTTP sibling of
+        :meth:`si.gaia.mcp_client.McpClient.list_resources`:
+        same lazy discovery (never part of construction),
+        same typed errors.
+
+        UNGOVERNED transport: this journals nothing. The
+        governed paths are SI-157's
+        :func:`si.gaia.mcp_client.governed_read_resource`
+        (pricing) and :mod:`si.gaia.mcp_resource_exec`
+        (execution)."""
+        result = self._request("resources/list")
+        if not isinstance(result, dict) \
+                or not isinstance(result.get("resources"), list):
+            raise McpProtocolError(
+                "resources/list result does not carry a "
+                f"'resources' list: {result!r}")
+        self._resources = result["resources"]
+        return list(self._resources)
+
+    @property
+    def resources(self) -> list:
+        """The resource definitions from the most recent
+        :meth:`list_resources` (empty until one is made)."""
+        return list(self._resources or [])
+
+    @property
+    def resource_uris(self) -> list:
+        """The discovered resource URIs, in the server's
+        order, from the most recent :meth:`list_resources`
+        (empty until one is made)."""
+        return [resource.get("uri") for resource in
+                (self._resources or [])
+                if isinstance(resource, dict)
+                and isinstance(resource.get("uri"), str)]
+
+    def read_resource(self, uri: str) -> dict:
+        """One raw ``resources/read``; returns the result
+        object verbatim (``{contents: [...]}``).
+
+        UNGOVERNED transport: this journals nothing and no
+        Gaia act may use it as one. The governed path is
+        :func:`si.gaia.mcp_client.governed_read_resource`
+        (pricing) and SI-157's exec act (execution)."""
+        if not isinstance(uri, str) or not uri:
+            raise ValueError(
+                "uri must be a non-empty string")
+        result = self._request(
+            "resources/read", {"uri": uri})
+        if not isinstance(result, dict):
+            raise McpProtocolError(
+                f"resources/read result for {uri!r} is not "
+                f"an object: {result!r}")
         return result
 
     # -- SI-151: standalone GET stream + session lifecycle ----------------

@@ -71,6 +71,9 @@ Usage (also wired into the main CLI as ``si gaia-mcp-call``)::
     si gaia-mcp-call <bundle> --server NAME --command CMD \
         [--server-arg A]... --tool TOOL --args JSON \
         --reason TEXT [--operator NAME]
+    si gaia-mcp-call <bundle> --server NAME --command CMD \
+        [--server-arg A]... --resource URI \
+        --reason TEXT [--operator NAME]     # SI-157 proposal
 
 SI-140 (:mod:`si.gaia.mcp_http`) adds the HTTP/SSE
 transport: the same governed call works against a remote
@@ -81,6 +84,27 @@ this module's transport surface, so :func:`governed_call`
 itself is transport-agnostic and its gate/journal
 discipline is unchanged. This module's own client remains
 the stdio transport.
+
+SI-157 (MCP-RESOURCES-1) extends this client with MCP
+resources, in exactly the governed shape above: the raw
+transport gains :meth:`McpClient.list_resources` and
+:meth:`McpClient.read_resource` (``resources/list`` /
+``resources/read``, protocol 2024-11-05), and the governed
+path gains :func:`governed_read_resource` — the resource
+read is journaled as an ``mcp.read_resource`` intent
+(registered by SI-157; see :mod:`si.gaia.registry` §8.5)
+with the server label and the resource URI in its args,
+priced by the real gate before any outcome, and — like the
+governed call — it does **not** read the resource itself;
+execution is SI-157's separate operator act
+(:mod:`si.gaia.mcp_resource_exec`). Discovered resources
+are never merged into the registry, exactly as discovered
+tools are not. Resource discovery is lazy (on first
+:meth:`list_resources`), never part of construction: a
+server that offers no resources answers ``resources/list``
+with a JSON-RPC error, and construction must not fail for
+that. NOT in this slice: ``resources/subscribe``, prompts,
+and sampling — the client offers none and answers none.
 
 CPU only; stdio transport uses no network (the SI-140 HTTP
 transport talks only to the operator-supplied URL); no
@@ -109,6 +133,10 @@ CLIENT_INFO: dict = {"name": "gaia-mcp-client", "version": "1.0.0"}
 #: (si.gaia.registry §8.5).
 GOVERNED_TOOL: str = "mcp.call"
 
+#: The registered invocation tool a governed resource read
+#: journals (SI-157; si.gaia.registry §8.5).
+GOVERNED_RESOURCE_TOOL: str = "mcp.read_resource"
+
 #: The honest scope label for the governed call.
 GOVERNED_SCOPE_LABEL: str = (
     "governed form (SI-132/MCP-CLIENT-1): the invocation is "
@@ -121,6 +149,21 @@ GOVERNED_SCOPE_LABEL: str = (
     "part of admission: SI-138's operator act (si "
     "gaia-mcp-exec) executes a journaled intent exactly "
     "once after an admit-after-review resolution")
+
+#: The honest scope label for the governed resource read
+#: (SI-157).
+GOVERNED_RESOURCE_SCOPE_LABEL: str = (
+    "governed form (SI-157/MCP-RESOURCES-1): the resource "
+    "read is journaled as an mcp.read_resource tool intent "
+    "and priced by the real gate before any outcome, and "
+    "the governed proposal itself does NOT read the "
+    "resource — the gate's answer for the external class "
+    "is ESCALATE by default (REJECT when the bundle policy "
+    "does not allow mcp.read_resource); execution is a "
+    "separate step in the S-3 pattern, not part of "
+    "admission: SI-157's operator act (si "
+    "gaia-mcp-exec-resource) executes a journaled intent "
+    "exactly once after an admit-after-review resolution")
 
 #: Default per-request timeout (seconds): a server that does
 #: not answer inside it has failed, not hung the client.
@@ -204,6 +247,7 @@ class McpClient:
         self.protocol_version: str | None = None
         self.notifications: list = []
         self._tools: list = []
+        self._resources: list | None = None
         self._next_id = 0
         self._closed = False
         # stderr -> anonymous temp file (see module docstring:
@@ -410,6 +454,69 @@ class McpClient:
                 f"object: {result!r}")
         return result
 
+    # -- resources (SI-157 / MCP-RESOURCES-1) ------------------------------
+
+    def list_resources(self) -> list:
+        """Discover the server's resources with one
+        ``resources/list`` request; returns the resource
+        definitions verbatim (``uri``, ``name``,
+        ``mimeType``, …) and caches them for
+        :attr:`resources` / :attr:`resource_uris`.
+
+        Discovery is lazy — never part of construction: a
+        server that offers no resources answers with a
+        JSON-RPC error (:class:`McpServerError`), which is
+        the caller's honest signal that no resource is
+        offered, not a construction failure.
+
+        UNGOVERNED transport: this journals nothing. The
+        governed path is :func:`governed_read_resource`."""
+        result = self._request("resources/list")
+        if not isinstance(result, dict) \
+                or not isinstance(result.get("resources"), list):
+            raise McpProtocolError(
+                "resources/list result does not carry a "
+                f"'resources' list: {result!r}")
+        self._resources = result["resources"]
+        return list(self._resources)
+
+    @property
+    def resources(self) -> list:
+        """The resource definitions from the most recent
+        :meth:`list_resources` (empty until one is made)."""
+        return list(self._resources or [])
+
+    @property
+    def resource_uris(self) -> list:
+        """The discovered resource URIs, in the server's
+        order, from the most recent :meth:`list_resources`
+        (empty until one is made)."""
+        return [resource.get("uri") for resource in
+                (self._resources or [])
+                if isinstance(resource, dict)
+                and isinstance(resource.get("uri"), str)]
+
+    def read_resource(self, uri: str) -> dict:
+        """One raw ``resources/read``; returns the result
+        object verbatim (``{contents: [...]}`` — each
+        content carries its ``uri`` and either ``text`` or
+        ``blob``).
+
+        UNGOVERNED transport: this journals nothing and no
+        Gaia act may use it as one. The governed path is
+        :func:`governed_read_resource` (pricing) and
+        SI-157's exec act (execution)."""
+        if not isinstance(uri, str) or not uri:
+            raise ValueError(
+                "uri must be a non-empty string")
+        result = self._request(
+            "resources/read", {"uri": uri})
+        if not isinstance(result, dict):
+            raise McpProtocolError(
+                f"resources/read result for {uri!r} is not "
+                f"an object: {result!r}")
+        return result
+
     def close(self) -> None:
         """Shut the server down cleanly: closing its stdin
         is the MCP stdio EOF signal; a server that does not
@@ -567,6 +674,119 @@ def governed_call(bundle_dir: str, client: McpClient,
     }
 
 
+def governed_read_resource(bundle_dir: str, client,
+                           uri: str, reason: str,
+                           operator: str | None = None) -> dict:
+    """One governed read of an external MCP resource
+    (SI-157) — :func:`governed_call`'s exact shape, for
+    resources.
+
+    Validation order is the guarantee, exactly as in
+    :func:`governed_call`: a URI the server does not offer
+    (checked against a fresh ``resources/list`` on the
+    connected client), or an empty reason, is refused
+    *before* anything is journaled — a proposal to read a
+    resource this server never offered is malformed, not
+    gated. A valid proposal is built as an
+    ``mcp.read_resource`` tool intent — the server label and
+    the resource URI journaled in full — and gated +
+    journaled by the existing B-1 act
+    (:func:`si.gaia.shadow.journal_tool_intent`). The
+    manifest checkpoint is then re-anchored, as the governed
+    call does.
+
+    The verdict never permits execution by this proposal
+    (see the module docstring): the client **does not read
+    the resource**, whatever the verdict, and the returned
+    record says so plainly (``executed`` is False).
+    Execution is SI-157's separate operator act
+    (:mod:`si.gaia.mcp_resource_exec`), never part of this
+    proposal. ``client`` may be either transport (stdio
+    :class:`McpClient` or SI-140's ``McpHttpClient``) — both
+    expose :meth:`list_resources`."""
+    client.list_resources()
+    if uri not in client.resource_uris:
+        raise ValueError(
+            f"unoffered resource {uri!r}: server "
+            f"{client.server_name!r} offers "
+            f"{client.resource_uris!r} — refused before "
+            f"journaling")
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError(
+            "reason must be a non-empty string — refused "
+            "before journaling")
+
+    from si.bundle import (
+        _anchor_checkpoint, _write_manifest, load_bundle,
+        load_policy)
+    from si.gaia.context import ToolContext
+    from si.gaia.shadow import journal_tool_intent
+    from si.gate import Gate, Intent
+    from si.journal import open_journal
+
+    bundle_dir = os.path.abspath(bundle_dir)
+    manifest = load_bundle(bundle_dir)
+    gate = Gate(load_policy(bundle_dir))
+    journal = open_journal(bundle_dir, manifest)
+    try:
+        ctx = ToolContext(bundle_dir=bundle_dir)
+        # Provenance, the governed call's shape: the journal
+        # tip it was priced against as its source seq, and
+        # this client surface as its parent.
+        tip_seq, _tip_hash = journal.tip()
+        intent = Intent(
+            kind="tool", tool=GOVERNED_RESOURCE_TOOL,
+            args={"server": client.server_name,
+                  "uri": uri},
+            reason=reason,
+            parents=[f"mcp-client:{client.server_name}"],
+            source_seqs=[tip_seq] if tip_seq >= 1 else [])
+        outcome = journal_tool_intent(journal, gate, intent, ctx)
+        updated = _anchor_checkpoint(
+            journal, manifest, manifest["head"],
+            note=f"gaia MCP client governed resource read "
+                 f"{outcome['edit_id']} "
+                 f"{outcome['verdict'].lower()} (SI-157/"
+                 f"MCP-RESOURCES-1 governed form: journaled, "
+                 f"not executed)")
+        _write_manifest(bundle_dir, updated)
+    finally:
+        journal.close()
+    verdict = outcome["verdict"]
+    if verdict == "ESCALATE":
+        note = ("journaled, NOT executed: the intent stands "
+                "as a pending escalation in the bundle — and "
+                "resolving the escalation does not itself "
+                "execute anything either; execution is "
+                "SI-157's separate operator act (si "
+                "gaia-mcp-exec-resource), never part of this "
+                "proposal")
+    elif verdict == "REJECT":
+        note = ("journaled, NOT executed: the gate refused "
+                "the intent (see its journaled gate report); "
+                "the resource was not read")
+    else:  # ADMIT — unreachable for mcp.read_resource in
+        # v1, stated plainly rather than silently treated as
+        # a read.
+        note = ("journaled, NOT executed: the intent was "
+                "admitted and rests pending; no execution "
+                "step runs as part of this proposal, so the "
+                "resource was not read")
+    return {
+        "verdict": verdict,
+        "edit_id": outcome["edit_id"],
+        "effective_class": outcome["effective_class"],
+        "execution": outcome["execution"],
+        "executed": False,
+        "server": client.server_name,
+        "transport": getattr(client, "transport", "stdio"),
+        "uri": uri,
+        "operator": operator,
+        "scope": GOVERNED_RESOURCE_SCOPE_LABEL,
+        "note": note,
+    }
+
+
 def list_server_tools(command, *, server_name: str | None = None,
                       timeout: float = DEFAULT_TIMEOUT_S) -> dict:
     """Connect to one external server, report its handshake
@@ -631,10 +851,12 @@ def execute(args) -> int:
     loud)."""
     try:
         if args.list:
-            if args.path or args.tool:
+            if args.path or args.tool \
+                    or getattr(args, "resource", None):
                 raise ValueError(
-                    "--list takes no bundle and no --tool: it "
-                    "only discovers a server's tools")
+                    "--list takes no bundle, no --tool, and "
+                    "no --resource: it only discovers a "
+                    "server's tools")
             if getattr(args, "url", None):
                 from si.gaia.mcp_http import (
                     list_server_tools_http)
@@ -660,6 +882,39 @@ def execute(args) -> int:
             raise ValueError(
                 "a governed call needs a bundle path (or pass "
                 "--list to only discover a server's tools)")
+        if getattr(args, "resource", None):
+            # SI-157: a governed resource-read proposal. It
+            # takes no --tool/--args: the intent is the
+            # server label + the resource URI, journaled in
+            # full, and nothing else can ride along.
+            if args.tool or args.args:
+                raise ValueError(
+                    "--resource names a governed resource "
+                    "read (SI-157): it takes no --tool and "
+                    "no --args — the proposal is the server "
+                    "label + the resource URI alone")
+            if not args.reason:
+                raise ValueError(
+                    "--reason is required for a governed "
+                    "resource read (the gate refuses an "
+                    "unreasoned intent; the refusal here "
+                    "happens before journaling)")
+            with _connect(args) as client:
+                report = governed_read_resource(
+                    args.path, client, args.resource,
+                    args.reason, operator=args.operator)
+            if args.json:
+                print(json.dumps(report, indent=2,
+                                 default=str))
+            else:
+                print(f"# {report['scope']}")
+                print(f"server: {report['server']}  "
+                      f"uri: {report['uri']}  "
+                      f"verdict: {report['verdict']}  "
+                      f"edit: {report['edit_id']}  "
+                      f"executed: {report['executed']}")
+                print(f"note: {report['note']}")
+            return 0
         if not args.tool:
             raise ValueError(
                 "--tool is required for a governed call")
@@ -712,7 +967,11 @@ def build_parser() -> argparse.ArgumentParser:
                     "act, si gaia-mcp-exec). SI-140 adds the "
                     "HTTP/SSE transport: --url names a remote "
                     "server instead of --command, with the "
-                    "same governed discipline.")
+                    "same governed discipline. SI-157 adds "
+                    "governed resource reads: --resource URI "
+                    "proposes an mcp.read_resource intent "
+                    "instead of an mcp.call (same discipline; "
+                    "execution is si gaia-mcp-exec-resource).")
     parser.add_argument("path", nargs="?", default=None,
                         help="bundle directory (the bundle the "
                              "governed call is journaled in; "
@@ -742,6 +1001,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tool", default=None,
                         help="the discovered tool to invoke "
                              "(governed calls only)")
+    parser.add_argument("--resource", default=None,
+                        help="the discovered resource URI to "
+                             "propose reading (SI-157 governed "
+                             "resource reads only; takes no "
+                             "--tool/--args)")
     parser.add_argument("--args", default=None,
                         help="the tool's arguments, as a JSON "
                              "object string (default: {})")
