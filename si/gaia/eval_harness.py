@@ -71,6 +71,19 @@ set, grader process, and results assembly; the results
 document records the mode. No mode (or ``"journal"``) is
 this module's original path, unchanged.
 
+SI-150 repeat support: ``candidate.repeat: K`` (integer
+>= 1) runs the full capture+grade cycle K times
+sequentially — each repeat an independent sample in its
+own ``<out>/repeat-<i>`` directory, with its own corpus,
+capture log, budgets and results document — and writes a
+repeat summary (``repeat-summary.json`` +
+``repeat-summary.md``) beside them. Corpora are NEVER
+pooled across repeats: the D-C1 bar applies per repeat,
+and the summary reports per-repeat numbers plus the
+descriptive spread (min/max/mean) of the repeats' rates.
+Absent or 1 is exactly the single-run behaviour above.
+See docs/SI-150-eval-repeat.md.
+
 Config (JSON)::
 
     {"candidate": {"inference_base": "http://127.0.0.1:PORT",
@@ -80,6 +93,7 @@ Config (JSON)::
                    "registration_file": "...",
                    "items_per_workload": 5,
                    "max_attempts_per_workload": 10,
+                   "repeat": 1,
                    "timeout_s": 600},
      "baselines": [{"name": "frozen-base-no-learning",
                     "kind": "baseline",
@@ -96,6 +110,7 @@ infrastructure throughout.
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import subprocess
@@ -451,7 +466,15 @@ def _baseline_entries(config: dict, out_dir: str,
         name = base.get("name") or "unnamed-baseline"
         if isinstance(base.get("candidate"), dict):
             sub_out = os.path.join(out_dir, "baselines", name)
-            sub = run_eval({"candidate": base["candidate"]},
+            # A baseline runs ONCE per parent run, even
+            # inside an SI-150 repeat run: ``repeat`` is
+            # stripped so the recursive call can never
+            # return a repeat summary where this code
+            # reads a single results document.
+            sub_candidate = {
+                k: v for k, v in base["candidate"].items()
+                if k != "repeat"}
+            sub = run_eval({"candidate": sub_candidate},
                            sub_out, log=log)
             entries.append({
                 "name": name, "kind": base.get("kind"),
@@ -472,12 +495,16 @@ def _baseline_entries(config: dict, out_dir: str,
     return entries
 
 
-def run_eval(config: dict, out_dir: str, *, transport=None,
-             log=print) -> dict:
-    """Run one eval: capture → freeze → grade (subprocess)
+def _run_eval_once(config: dict, out_dir: str, *,
+                   transport=None, log=print) -> dict:
+    """Run ONE eval: capture → freeze → grade (subprocess)
     → results document. Returns the results document; also
     writes ``corpus.json``, ``record.json``,
-    ``results.json`` and ``summary.md`` under ``out_dir``."""
+    ``results.json`` and ``summary.md`` under ``out_dir``.
+    This is the single-run path exactly as SI-123 shipped
+    it (plus the SI-136 mode dispatch); :func:`run_eval`
+    is the public entry and routes here, once per repeat
+    when SI-150's ``candidate.repeat`` is in play."""
     candidate_cfg = config.get("candidate") or {}
     # SI-136 candidate-mode seam: a config naming a
     # baseline mode routes to the baseline runner (same
@@ -612,6 +639,258 @@ def run_eval(config: dict, out_dir: str, *, transport=None,
     return results
 
 
+# ---------------------------------------------------------------------------
+# SI-150 — repeat / variance support
+# ---------------------------------------------------------------------------
+
+REPEAT_SUMMARY_RECORD = "si.gaia.eval.repeat_summary"
+
+REPEAT_SLICE = "SI-150 (EVAL-REPEAT-1 repeat/variance support)"
+
+#: The no-pooling rule, stated once and carried verbatim
+#: into every repeat summary (JSON + markdown): repeats are
+#: independent samples of the same configuration, never
+#: one bigger sample.
+NO_POOLING_STATEMENT = (
+    "corpora are NEVER pooled across repeats — no combined "
+    "N and no pooled rate is a D-C1 sample; each repeat is "
+    "an independent sample of the same configuration and "
+    "the D-C1 bar applies per repeat")
+
+
+def _resolve_repeat(candidate_cfg: dict) -> int:
+    """Resolve ``candidate.repeat``: absent or 1 is the
+    single run, exactly as before SI-150. Anything that is
+    not an integer >= 1 refuses the run before any
+    directory is created or attempt spent — a mis-typed
+    repeat count must never silently become one run, or
+    many."""
+    raw = candidate_cfg.get("repeat", 1)
+    if isinstance(raw, bool) or not isinstance(raw, int) \
+            or raw < 1:
+        raise EvalRefused(
+            f"candidate.repeat must be an integer >= 1 "
+            f"(absent = 1, the single run); got {raw!r}")
+    return raw
+
+
+def run_eval(config: dict, out_dir: str, *, transport=None,
+             log=print) -> dict:
+    """Run the eval named by ``config``. With
+    ``candidate.repeat`` absent or 1 this is the single
+    run (:func:`_run_eval_once`) and returns its results
+    document, byte-for-byte the pre-SI-150 behaviour. With
+    ``candidate.repeat: K`` (K > 1) the full capture+grade
+    cycle runs K times via :func:`run_eval_repeated` and
+    the repeat summary document is returned instead."""
+    candidate_cfg = config.get("candidate") or {}
+    repeat = _resolve_repeat(candidate_cfg)
+    if repeat == 1:
+        return _run_eval_once(config, out_dir,
+                              transport=transport, log=log)
+    return run_eval_repeated(config, out_dir, repeat=repeat,
+                             transport=transport, log=log)
+
+
+def run_eval_repeated(config: dict, out_dir: str, *,
+                      repeat: int, transport=None,
+                      log=print) -> dict:
+    """SI-150: run the full capture+grade cycle ``repeat``
+    times sequentially and aggregate the per-repeat
+    results — descriptively, never by pooling.
+
+    Each repeat runs in its own ``<out_dir>/repeat-<i>``
+    directory from a config identical to the parent's
+    except ``candidate.repeat`` removed, so every repeat
+    gets its own corpus, capture log and attempt budgets
+    (fresh per repeat, same values), and the whole
+    candidate configuration — mode, series, the SI-148
+    rate guard arming — passes through per repeat
+    unchanged. The task set must be identical across
+    repeats: each repeat's recorded task-set hash is
+    checked against the first repeat's, and a mismatch
+    refuses the run (no summary is written) rather than
+    aggregating samples of different task sets.
+
+    Writes ``repeat-summary.json`` and
+    ``repeat-summary.md`` under ``out_dir`` and returns
+    the summary document."""
+    started = _now_ny().isoformat()
+    expected_hash = None
+    per_repeat = []
+    for index in range(1, repeat + 1):
+        sub_config = copy.deepcopy(config)
+        sub_candidate = sub_config.get("candidate") or {}
+        sub_candidate.pop("repeat", None)
+        sub_config["candidate"] = sub_candidate
+        sub_out = os.path.join(out_dir, f"repeat-{index}")
+        log(f"si-eval: repeat {index}/{repeat} → {sub_out}")
+        results = _run_eval_once(sub_config, sub_out,
+                                 transport=transport, log=log)
+        task_hash = (results.get("harness") or {}).get(
+            "task_set", {}).get("task_set_hash")
+        if expected_hash is None:
+            expected_hash = task_hash
+        elif task_hash != expected_hash:
+            raise EvalRefused(
+                f"repeat {index} recorded task-set hash "
+                f"{task_hash} but repeat 1 recorded "
+                f"{expected_hash} — repeats of one "
+                f"configuration must sample the identical "
+                f"task set; refusing to aggregate (no "
+                f"repeat summary written)")
+        per_repeat.append((index, sub_out, results))
+    summary = build_repeat_summary(
+        per_repeat, repeat=repeat,
+        started_ny=started,
+        finished_ny=_now_ny().isoformat())
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "repeat-summary.json"),
+              "w", encoding="utf-8") as fh:
+        json.dump(summary, fh, indent=2)
+    with open(os.path.join(out_dir, "repeat-summary.md"),
+              "w", encoding="utf-8") as fh:
+        fh.write(render_repeat_summary(summary))
+    return summary
+
+
+def build_repeat_summary(per_repeat: list, *, repeat: int,
+                         started_ny: str,
+                         finished_ny: str) -> dict:
+    """Assemble the repeat summary document from the
+    per-repeat results documents. The per-repeat D-C1
+    numbers are read from each repeat's own results
+    document — recomputed nowhere. The only aggregate
+    arithmetic is the descriptive spread (min/max/mean)
+    over the repeats' rates; there is deliberately NO
+    combined N and NO pooled rate (see
+    :data:`NO_POOLING_STATEMENT`)."""
+    rows = []
+    decimals = []
+    for index, sub_out, results in per_repeat:
+        dc1 = results.get("dc1") or {}
+        rate = dc1.get("rate") or {}
+        if rate.get("decimal") is not None:
+            decimals.append(rate["decimal"])
+        rows.append({
+            "index": index,
+            "results_dir": sub_out,
+            "status": results.get("status"),
+            "n": dc1.get("n"),
+            "parse_ok": dc1.get("parse_ok"),
+            "rate": rate,
+            "verdict": dc1.get("verdict"),
+        })
+    first = per_repeat[0][2] if per_repeat else {}
+    spread = {
+        "n_rates": len(decimals),
+        "min": min(decimals) if decimals else None,
+        "max": max(decimals) if decimals else None,
+        "mean": (sum(decimals) / len(decimals)
+                 if decimals else None),
+        "descriptive_only": (
+            "min/max/mean over the repeats' rates — a "
+            "description of the observed spread, not an "
+            "estimate of a true rate; no statistical "
+            "significance is computed or claimed"),
+    }
+    return {
+        "record": REPEAT_SUMMARY_RECORD,
+        "slice": REPEAT_SLICE,
+        "harness": {
+            "runner": "si.gaia.eval_harness.run_eval_repeated",
+            "grader": "si.gaia.eval_grader (separate process, "
+                      "per repeat)",
+            "task_set": (first.get("harness") or {}).get(
+                "task_set"),
+        },
+        "run": {"started_america_new_york": started_ny,
+                "finished_america_new_york": finished_ny},
+        "candidate": {
+            "label": (first.get("candidate") or {}).get(
+                "label"),
+            "kind": (first.get("candidate") or {}).get(
+                "kind"),
+            "mode": (first.get("candidate") or {}).get(
+                "mode"),
+        },
+        "repeat": {
+            "k": repeat,
+            "independent_samples": True,
+            "no_pooling": NO_POOLING_STATEMENT,
+            "dc1_applies": "per repeat",
+        },
+        "repeats": rows,
+        "rate_spread": spread,
+        "honesty": {
+            "no_pooling": NO_POOLING_STATEMENT,
+            "significance": (
+                "not computed and not claimed — the spread "
+                "describes these repeats only"),
+            "section_18_3": (
+                "NOT earned — a repeat summary is "
+                "measurement packaging, not an unlock"),
+        },
+    }
+
+
+def render_repeat_summary(summary: dict) -> str:
+    """The human-readable repeat summary."""
+    rep = summary["repeat"]
+    spread = summary["rate_spread"]
+    cand = summary["candidate"]
+    lines = [
+        f"# si-eval repeat summary — {cand.get('label')}",
+        "",
+        f"- Slice: {summary['slice']}",
+        f"- Run: {summary['run']['started_america_new_york']} "
+        f"→ {summary['run']['finished_america_new_york']} "
+        f"(America/New_York)",
+        f"- Candidate: {cand.get('label')} "
+        f"(kind: {cand.get('kind')}, mode: {cand.get('mode')})",
+        f"- Task set: "
+        f"{(summary['harness'].get('task_set') or {}).get('n_workloads')} "
+        f"workloads, hash "
+        f"{(summary['harness'].get('task_set') or {}).get('task_set_hash')}",
+        f"- Repeats: {rep['k']} independent samples of the "
+        f"same configuration",
+        "",
+        "## No pooling",
+        "",
+        NO_POOLING_STATEMENT + ".",
+        "",
+        "## Per-repeat D-C1",
+        "",
+        "| repeat | status | N | parse_ok | rate | verdict |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in summary["repeats"]:
+        lines.append(
+            f"| {row['index']} | {row['status']} | "
+            f"{row['n']} | {row['parse_ok']} | "
+            f"{(row['rate'] or {}).get('fraction')} | "
+            f"{row['verdict']} |")
+    lines += [
+        "",
+        "## Rate spread (descriptive only)",
+        "",
+        f"- repeats with a rate: {spread['n_rates']} of "
+        f"{rep['k']}",
+        f"- min: {spread['min']}  ·  max: {spread['max']}  ·  "
+        f"mean: {spread['mean']}",
+        f"- {spread['descriptive_only']}",
+        "",
+        "Each repeat's full results document, corpus and "
+        "capture log live in its own `repeat-<i>` directory "
+        "beside this summary.",
+        "",
+        "§18.3: NOT earned — a repeat summary is measurement "
+        "packaging, not an unlock.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def execute(args) -> int:
     """`si gaia-eval` wiring: load the candidate config,
     run the eval, print the headline. Refusals print their
@@ -626,6 +905,17 @@ def execute(args) -> int:
     except EvalRefused as refused:
         print(f"si-eval: REFUSED — {refused}")
         return 2
+    if results.get("record") == REPEAT_SUMMARY_RECORD:
+        spread = results["rate_spread"]
+        rates = ", ".join(
+            f"repeat {row['index']}: "
+            f"{(row['rate'] or {}).get('fraction')}"
+            for row in results["repeats"])
+        print(f"si-eval: repeats={results['repeat']['k']} "
+              f"({rates}) spread min={spread['min']} "
+              f"max={spread['max']} mean={spread['mean']} "
+              f"→ {out_dir}")
+        return 0
     dc1 = results["dc1"]
     print(f"si-eval: status={results['status']} "
           f"rate={(dc1['rate'] or {}).get('fraction')} "
