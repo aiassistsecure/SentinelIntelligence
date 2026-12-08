@@ -130,7 +130,19 @@ class RateGuardHalt(RuntimeError):
     halt message names; resume re-derives the attempt
     counts from the capture log, so the aborted attempt
     is re-tried at its full remaining budget, never
-    silently extended."""
+    silently extended.
+
+    SI-152: the halt itself IS persisted — as a halt
+    record in the capture log under
+    ``"rate_guard_halts"`` (carrying the guard's
+    measured summary and this attempt's telemetry),
+    written through the progress channel before this
+    exception propagates. A halt record is not a
+    capture-log entry: it spends no attempt, adds no
+    corpus item, and resume's entry-derived counts never
+    see it. Before SI-152 a halt left no trace in the
+    capture log at all and could only be inferred from
+    absence (SI-149 record §6)."""
 
 
 class ResidencyGuardHalt(RuntimeError):
@@ -148,6 +160,49 @@ class ResidencyGuardHalt(RuntimeError):
 
 def _hash_text(text: str) -> str:
     return "sha256:" + sha256_hex(text.encode("utf-8"))
+
+
+def _rate_guard_telemetry_from_record(delivery_record):
+    """The SI-152 per-attempt guard telemetry carried by
+    a delivery record, or ``None`` when the record shows
+    no armed guard. The delivery driver
+    (:func:`si.gaia.eval_baselines.deliver_chunked_request`)
+    stamps ``"rate_guard_telemetry"`` directly when its
+    guard is armed; for a delivery callable that only
+    stamps the SI-148 per-turn ``"rate_guard"`` samples,
+    the telemetry is derived from exactly those stamps —
+    the same measured samples, no other source. A record
+    with neither carries no telemetry, and the caller
+    stamps no field: unarmed behaviour is unchanged."""
+    if not isinstance(delivery_record, dict):
+        return None
+    telemetry = delivery_record.get("rate_guard_telemetry")
+    if isinstance(telemetry, dict):
+        return dict(telemetry)
+    turns = delivery_record.get("delivery_turns") or []
+    samples = [dict(t["rate_guard"]) for t in turns
+               if isinstance(t, dict)
+               and isinstance(t.get("rate_guard"), dict)]
+    if not samples:
+        return None
+    measured = [s["rate_tok_s"] for s in samples
+                if s.get("measured")]
+    return {
+        "armed": True,
+        "scope": (
+            "completed chunked-delivery turns only "
+            "(SI-148 §2): the final turn is not measured, "
+            "and a one-chunk delivery has no delivery "
+            "turns to measure"),
+        "derived_from": (
+            "the delivery record's per-turn rate_guard "
+            "stamps (SI-148) — this delivery callable "
+            "stamped no rate_guard_telemetry of its own"),
+        "samples": samples,
+        "measured_turns": len(measured),
+        "unmeasured_turns": len(samples) - len(measured),
+        "rates_tok_s": measured,
+    }
 
 
 def _now_ny() -> datetime:
@@ -383,7 +438,23 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
       item) and capture halts whole — never as a
       transport failure. Every other delivery exception
       keeps the historical transport-failed pricing
-      exactly, guard or no guard."""
+      exactly, guard or no guard.
+    - Guard telemetry (SI-152): when the guard is armed,
+      each capture-log entry for an attempt the delivery
+      reached carries that attempt's measured
+      delivery-turn samples under
+      ``"rate_guard_telemetry"`` — on captured,
+      duplicate, and transport-failed entries alike (a
+      delivery failure carries its partial record on the
+      raised error, so the turns measured before it are
+      not discarded). A :class:`RateGuardHalt` is
+      persisted in the capture log under the top-level
+      ``"rate_guard_halts"`` list (never as an entry),
+      written through ``on_progress`` before the halt
+      propagates, and carried forward on resume. When
+      the guard is not armed, no telemetry field and no
+      halts key appear: the capture log is the historical
+      shape exactly."""
     if rendering not in ("contract", "plain"):
         raise ValueError(
             f"unknown rendering {rendering!r} — expected "
@@ -491,6 +562,12 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
         _l = _e.get("workload")
         attempts_by_workload[_l] = \
             attempts_by_workload.get(_l, 0) + 1
+    # SI-152: persisted rate-guard halts, carried forward
+    # on resume exactly as entries are — a halt a prior
+    # launch recorded stays in the log's account of the
+    # run, it is not dropped by relaunching.
+    rate_guard_halts = list(
+        (resume_log or {}).get("rate_guard_halts") or [])
     resume_date = (resume_corpus.get("capture_date")
                    if resuming else None)
 
@@ -509,6 +586,9 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                        "entries": capture_log}
             if preflight_record is not None:
                 payload["preflight"] = preflight_record
+            if rate_guard_halts:
+                payload["rate_guard_halts"] = \
+                    rate_guard_halts
             on_progress(_make_corpus(), payload)
 
     for label, instruction, _injection, _script, options \
@@ -667,6 +747,18 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                                 timeout_s=timeout_s)
                         entry["chunked_delivery"] = \
                             delivery_record
+                        # SI-152: persist this attempt's
+                        # measured guard telemetry on the
+                        # entry itself, so a record can
+                        # state guard behaviour from the
+                        # entry without re-deriving it from
+                        # the delivery record's turns.
+                        _telemetry = \
+                            _rate_guard_telemetry_from_record(
+                                delivery_record)
+                        if _telemetry is not None:
+                            entry["rate_guard_telemetry"] = \
+                                _telemetry
                     else:
                         status, raw = transport(
                             "POST",
@@ -691,6 +783,12 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                     # re-derives counts from the log), and
                     # capture halts whole under the
                     # residency guard's own discipline.
+                    # SI-152: the halt is persisted in the
+                    # capture log under "rate_guard_halts"
+                    # and pushed through the progress
+                    # channel BEFORE the halt propagates —
+                    # the progress channel is the only
+                    # persistence a halting capture has.
                     halt_msg = (
                         f"rate guard halt — workload "
                         f"{label!r}: {exc}; no attempt "
@@ -698,10 +796,42 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                         f"collapsed below the floor the "
                         f"guard was armed with (SI-148)")
                     log(halt_msg)
+                    rate_guard_halts.append({
+                        "outcome": "rate-guard-halt",
+                        "workload": label,
+                        "item_id": item_id,
+                        "unspent_attempt": attempt,
+                        "at_america_new_york":
+                            _now_ny().isoformat(),
+                        "detail": halt_msg,
+                        "rate_guard_summary":
+                            getattr(exc, "summary", None),
+                        "rate_guard_telemetry":
+                            _rate_guard_telemetry_from_record(
+                                getattr(exc, "record", None)),
+                    })
+                    _progress()
                     raise RateGuardHalt(halt_msg) from exc
                 except Exception as exc:  # transport failure:
                     # recorded, unscored, never in N (§3.3)
                     entry["outcome"] = "transport-failed"
+                    if "rate_guard_telemetry" not in entry:
+                        # SI-152: a delivery that failed
+                        # mid-sequence carries its partial
+                        # record on the raised error — the
+                        # guard samples measured before the
+                        # failure persist on this entry even
+                        # though the chunked-delivery stamp
+                        # below stays the historical stub.
+                        _telemetry = \
+                            _rate_guard_telemetry_from_record(
+                                getattr(exc, "delivery_record",
+                                        None)
+                                or entry.get(
+                                    "chunked_delivery"))
+                        if _telemetry is not None:
+                            entry["rate_guard_telemetry"] = \
+                                _telemetry
                     if chunked_delivery is not None \
                             and "chunked_delivery" not in entry:
                         # SI-145: a chunked delivery that
@@ -809,6 +939,8 @@ def capture_corpus(capture_dir: str, *, inference_base: str,
                       "entries": capture_log}
     if preflight_record is not None:
         capture_result["preflight"] = preflight_record
+    if rate_guard_halts:
+        capture_result["rate_guard_halts"] = rate_guard_halts
     return corpus, capture_result
 
 

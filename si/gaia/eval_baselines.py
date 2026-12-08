@@ -403,6 +403,36 @@ def _usage_total_tokens(body_text: str):
     return prompt + completion
 
 
+def _rate_guard_telemetry(rate_guard, samples_start: int) -> dict:
+    """This attempt's guard telemetry (SI-152): exactly
+    the samples the guard measured during this attempt
+    (``rate_guard.samples[samples_start:]``), copied —
+    never a number that was not measured. Unmeasured
+    turns carry their ``measured: False`` sample with a
+    ``None`` rate, exactly as the guard recorded them;
+    an attempt with no completed delivery turn carries
+    an empty sample list and zero measured turns, which
+    states honestly that the guard measured nothing on
+    it (the final turn is never measured, SI-148 §2, and
+    a one-chunk delivery has no delivery turns)."""
+    samples = [dict(s) for s in rate_guard.samples[samples_start:]]
+    measured = [s["rate_tok_s"] for s in samples if s["measured"]]
+    return {
+        "armed": True,
+        "scope": (
+            "completed chunked-delivery turns only "
+            "(SI-148 §2): the final turn is not measured, "
+            "and a one-chunk delivery has no delivery "
+            "turns to measure"),
+        "floor_tok_s": rate_guard.floor_tok_s,
+        "sustained_turns": rate_guard.sustained_turns,
+        "samples": samples,
+        "measured_turns": len(measured),
+        "unmeasured_turns": len(samples) - len(measured),
+        "rates_tok_s": measured,
+    }
+
+
 def deliver_chunked_request(transport, url: str,
                             request: dict, *,
                             chunk_bytes: int,
@@ -452,7 +482,19 @@ def deliver_chunked_request(transport, url: str,
     A transport exception on a turn propagates exactly
     as without the guard, whatever was measured before
     it: the guard never masks a genuine failure. With
-    no guard, behaviour is the SI-145 path exactly."""
+    no guard, behaviour is the SI-145 path exactly.
+
+    Guard telemetry (SI-152): when the guard is armed,
+    the delivery record also carries this attempt's
+    measured samples under ``"rate_guard_telemetry"``
+    (see :func:`_rate_guard_telemetry`), on the completed
+    record, on the abort's partial record, and on the
+    partial record attached to a delivery-turn failure
+    as the raised error's ``delivery_record`` attribute
+    — so the capture layer can persist what was measured
+    before a failure, not just on success. When the
+    guard is not armed the record carries no telemetry
+    field at all: the SI-145 record shape is unchanged."""
     import time
     messages = request.get("messages") or []
     if len(messages) != 2 \
@@ -496,12 +538,31 @@ def deliver_chunked_request(transport, url: str,
         "delivery_max_tokens": DELIVERY_MAX_TOKENS,
         "delivery_turns": [],
     }
+    # SI-152: the guard is shared across attempts; this
+    # attempt's telemetry is the slice of its samples
+    # taken from here on.
+    _guard_samples_start = (
+        len(rate_guard.samples) if rate_guard is not None
+        else None)
+
+    def _attach_telemetry():
+        if rate_guard is not None:
+            record["rate_guard_telemetry"] = \
+                _rate_guard_telemetry(
+                    rate_guard, _guard_samples_start)
+
     if len(chunks) == 1:
-        status, raw = transport(
-            "POST", url, json_body=request,
-            timeout_s=timeout_s)
+        try:
+            status, raw = transport(
+                "POST", url, json_body=request,
+                timeout_s=timeout_s)
+        except Exception as exc:
+            _attach_telemetry()
+            exc.delivery_record = record
+            raise
         record["delivery_turns"] = []
         record["degenerate_single_chunk"] = True
+        _attach_telemetry()
         return status, raw, record
     history = [system_message]
     for index, chunk in enumerate(chunks[:-1]):
@@ -517,17 +578,30 @@ def deliver_chunked_request(transport, url: str,
                 "POST", url, json_body=turn_request,
                 timeout_s=timeout_s)
         except Exception as exc:
-            raise RuntimeError(
+            # SI-152: the partial record (with this
+            # attempt's measured telemetry so far) rides
+            # on the raised error, so a transport failure
+            # does not discard what the guard measured on
+            # the turns before it. The error itself — type,
+            # message, and the caller's transport-failed
+            # pricing — is exactly the SI-145/SI-148 one.
+            _attach_telemetry()
+            err = RuntimeError(
                 f"chunked delivery turn {index + 1} of "
                 f"{len(chunks)} transport-failed: "
-                f"{type(exc).__name__}: {exc}") from exc
+                f"{type(exc).__name__}: {exc}")
+            err.delivery_record = record
+            raise err from exc
         latency_s = time.perf_counter() - started
         latency_ms = int(latency_s * 1000)
         if status != 200:
-            raise RuntimeError(
+            _attach_telemetry()
+            err = RuntimeError(
                 f"chunked delivery turn {index + 1} of "
                 f"{len(chunks)}: HTTP {status} from "
                 f"gateway")
+            err.delivery_record = record
+            raise err
         body_text = raw.decode("utf-8", errors="replace")
         reply = extract_content(body_text)
         turn_record = {
@@ -553,6 +627,7 @@ def deliver_chunked_request(transport, url: str,
             backoff = rate_guard.note_abort()
             summary = rate_guard.summary()
             record["rate_guard"] = summary
+            _attach_telemetry()
             raise RateGuardAbort(
                 f"rate guard abort — chunked delivery "
                 f"turn {index + 1} of {len(chunks)}: "
@@ -576,9 +651,19 @@ def deliver_chunked_request(transport, url: str,
     record["final_turn_request_digest"] = \
         "sha256:" + sha256_hex(
             canonical_json(final_request))
-    status, raw = transport(
-        "POST", url, json_body=final_request,
-        timeout_s=timeout_s)
+    try:
+        status, raw = transport(
+            "POST", url, json_body=final_request,
+            timeout_s=timeout_s)
+    except Exception as exc:
+        # SI-152: same partial-record carriage as a
+        # delivery-turn failure — the original exception
+        # propagates unchanged in type and message, with
+        # the record (and its telemetry) attached.
+        _attach_telemetry()
+        exc.delivery_record = record
+        raise
+    _attach_telemetry()
     return status, raw, record
 
 
