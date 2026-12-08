@@ -103,18 +103,59 @@ governed routes are the SI-132 pricing call and the
 SI-138 exec act, which select this transport when the
 operator supplies ``--url`` instead of ``--command``.
 
-NOT built in this slice (stated, not implied): no
-standalone GET stream (server-initiated requests and
-notifications outside a POST response are not received;
-a server-sent request message on a POST response stream
-is counted and set aside, never answered), no session
-resumption or ``Last-Event-ID`` replay, no session
-termination DELETE on close (the session is left to
-expire server-side), no OAuth or any other authorization
-flow, no sampling/roots/elicitation, no multi-server
-fan-out, one server per client instance, and no automatic
-execution of anything — pricing and execution keep their
-SI-132/SI-138 separation over this transport too.
+SI-151 (MCP-HTTP-STREAM-1) adds the two follow-ons
+SI-140 deferred, in this same module, with the SAME
+governance discipline — no parallel path:
+
+- a **standalone GET stream** (:meth:`McpHttpClient.open_stream`):
+  a GET to the same operator-supplied endpoint with
+  ``Accept: text/event-stream``, carrying the session and
+  protocol headers (and ``Last-Event-ID`` when resuming).
+  Messages received on it are handled by exactly the
+  SI-140 rule: counted and set aside in
+  ``client.notifications``, never acted on and never
+  answered — a server-initiated request on the stream is
+  not answered, and the stream executes nothing. Reading
+  is bounded by an explicit event cap and the client's
+  timeout; a server that offers no stream (HTTP 405 or a
+  non-SSE answer) fails closed as a protocol error;
+- **session resumption**: every SSE event ``id:`` on the
+  standalone GET stream is tracked as
+  ``client.last_event_id``; a GET stream opened after a
+  disconnect sends it as ``Last-Event-ID`` so the server
+  can replay what was missed (replay completeness is the
+  server's claim, not verified here — the client records
+  the ids it actually received). Event ids on POST
+  response streams are tracked separately
+  (``response_stream_last_event_id``) and are never used
+  as the GET stream's token: a server may number its
+  streams independently. A new client instance
+  can also resume a prior session explicitly
+  (``session_id=`` + ``resume_session=True``): it adopts
+  the session id, sends NO new ``initialize`` (the
+  session was already initialized), re-runs ``tools/list``
+  discovery, and continues — fail-closed if the server
+  has forgotten the session. Resumption changes no
+  governance: the raw resumed ``call_tool`` is still
+  UNGOVERNED transport, and the governed SI-132/SI-138
+  paths still construct their own fresh clients, fold,
+  verify the journaled resolution, and check the label
+  exactly as SI-140 established;
+- **session termination**: :meth:`McpHttpClient.terminate_session`
+  sends the session DELETE explicitly (typed errors on
+  failure); ``close()`` still sends nothing by default —
+  termination on close is opt-in
+  (``terminate_on_close=True``), and a failure there is
+  recorded on ``client.termination_error``, never hidden
+  as a success.
+
+NOT built (stated, not implied): no OAuth or any other
+authorization flow, no sampling/roots/elicitation (a
+server-initiated request is never answered, on any
+stream), no multi-server fan-out, one server per client
+instance, and no automatic execution of anything —
+pricing and execution keep their SI-132/SI-138
+separation over this transport too, resumed or not.
 
 CPU only; tests use local fixture servers on localhost
 only; no secrets.
@@ -227,11 +268,30 @@ class McpHttpClient:
     server_binding_note = HTTP_BINDING_NOTE
 
     def __init__(self, url, *, server_name: str | None = None,
-                 timeout: float = DEFAULT_TIMEOUT_S):
+                 timeout: float = DEFAULT_TIMEOUT_S,
+                 session_id: str | None = None,
+                 resume_session: bool = False,
+                 protocol_version: str | None = None,
+                 terminate_on_close: bool = False):
         if not isinstance(timeout, (int, float)) \
                 or isinstance(timeout, bool) or timeout <= 0:
             raise ValueError("timeout must be a positive number "
                              "of seconds")
+        if resume_session and not session_id:
+            raise ValueError(
+                "resume_session=True requires the prior "
+                "session_id to resume (fail closed: there is "
+                "nothing to resume without one)")
+        if session_id and not resume_session:
+            raise ValueError(
+                "a session_id was supplied without "
+                "resume_session=True: refused rather than "
+                "silently ignored (fail closed)")
+        if protocol_version is not None and not resume_session:
+            raise ValueError(
+                "protocol_version may only be supplied when "
+                "resuming a session (a fresh session "
+                "negotiates its own in the handshake)")
         self.url = validate_server_url(url)
         self.timeout = float(timeout)
         self._requested_name = server_name
@@ -240,11 +300,50 @@ class McpHttpClient:
         self.protocol_version: str | None = None
         self.notifications: list = []
         self.session_id: str | None = None
+        #: The last SSE event id actually received on the
+        #: standalone GET stream (SI-151): the resumption
+        #: token a later GET stream sends as
+        #: ``Last-Event-ID``. Transport state only — never
+        #: journaled, never identity. POST-response stream
+        #: ids are tracked separately (see
+        #: ``response_stream_last_event_id``): a server may
+        #: number its streams independently, so the two are
+        #: never mixed into one token.
+        self.last_event_id: str | None = None
+        #: The last event id seen on a POST response SSE
+        #: stream. Informational only — never sent as a
+        #: resumption token.
+        self.response_stream_last_event_id: str | None = None
+        #: Set True only when a session DELETE was sent and
+        #: the server accepted it (SI-151).
+        self.session_terminated: bool = False
+        #: A termination failure swallowed by close() (only
+        #: when terminate_on_close was opted into) is
+        #: recorded here, never reported as a success.
+        self.termination_error: str | None = None
+        self._terminate_on_close = bool(terminate_on_close)
         self._tools: list = []
         self._next_id = 0
         self._closed = False
         self._opener = urllib.request.build_opener(
             _NoRedirectHandler())
+        if resume_session:
+            # SI-151 session resumption: adopt the prior
+            # session, send NO initialize (the session was
+            # already initialized server-side), and re-run
+            # discovery only. If the server has forgotten
+            # the session, tools/list fails with the typed
+            # transport errors — fail closed, no silent
+            # fresh session is started under the old id.
+            self.session_id = session_id
+            self.protocol_version = protocol_version
+            self.server_name = server_name
+            try:
+                self._tools = self._discover_tools()
+            except Exception:
+                self._closed = True
+                raise
+            return
         try:
             result = self._request("initialize", {
                 "protocolVersion": PROTOCOL_VERSION,
@@ -280,15 +379,11 @@ class McpHttpClient:
             headers["MCP-Protocol-Version"] = self.protocol_version
         return headers
 
-    def _open(self, message: dict, timeout: float):
-        """POST one JSON-RPC message; returns the response
-        object. Maps every transport failure to the typed
-        client errors — never a hang, never a fake success,
-        never a followed redirect."""
-        body = json.dumps(message).encode("utf-8")
-        request = urllib.request.Request(
-            self.url, data=body, method="POST",
-            headers=self._headers())
+    def _send(self, request, label: str, timeout: float):
+        """Send one prepared request (any method); returns
+        the response object. Maps every transport failure
+        to the typed client errors — never a hang, never a
+        fake success, never a followed redirect."""
         try:
             return self._opener.open(request, timeout=timeout)
         except urllib.error.HTTPError as e:
@@ -301,7 +396,7 @@ class McpHttpClient:
                 detail = ""
             raise McpProtocolError(
                 f"server answered HTTP {e.code} for "
-                f"{message.get('method')!r}"
+                f"{label!r}"
                 + (f": {detail!r}" if detail else "")) from e
         except urllib.error.URLError as e:
             reason = getattr(e, "reason", e)
@@ -309,17 +404,27 @@ class McpHttpClient:
                     or "timed out" in str(reason).lower():
                 raise McpTimeoutError(
                     f"server at {self.url!r} did not answer "
-                    f"{message.get('method')!r} within "
+                    f"{label!r} within "
                     f"{timeout:g}s") from e
             raise McpClientError(
                 f"could not reach MCP server at {self.url!r} "
-                f"for {message.get('method')!r}: "
+                f"for {label!r}: "
                 f"{type(reason).__name__}: {reason}") from e
         except (TimeoutError, socket.timeout) as e:
             raise McpTimeoutError(
                 f"server at {self.url!r} did not answer "
-                f"{message.get('method')!r} within "
+                f"{label!r} within "
                 f"{timeout:g}s") from e
+
+    def _open(self, message: dict, timeout: float):
+        """POST one JSON-RPC message; returns the response
+        object (see :meth:`_send` for the failure mapping)."""
+        body = json.dumps(message).encode("utf-8")
+        request = urllib.request.Request(
+            self.url, data=body, method="POST",
+            headers=self._headers())
+        return self._send(request, message.get("method"),
+                          timeout)
 
     def _capture_session(self, response) -> None:
         try:
@@ -396,8 +501,15 @@ class McpHttpClient:
         that a stream ending without the response is a
         protocol failure, never a hang."""
         data_lines: list = []
+        event_id: list = [None]
 
         def dispatch():
+            if event_id[0] is not None:
+                # SI-151: track POST-response stream ids
+                # separately — they are NOT the GET stream's
+                # resumption token (see __init__).
+                self.response_stream_last_event_id = event_id[0]
+                event_id[0] = None
             if not data_lines:
                 return False, None
             payload = "\n".join(data_lines).strip()
@@ -438,8 +550,11 @@ class McpHttpClient:
                     if data.startswith(" "):
                         data = data[1:]
                     data_lines.append(data)
-                # event:/id:/retry: fields are parsed past:
-                # no resumption is built in this slice.
+                elif text.startswith("id:"):
+                    value = text[len("id:"):].strip()
+                    if value:
+                        event_id[0] = value
+                # event:/retry: fields are parsed past.
         except (TimeoutError, socket.timeout) as e:
             raise McpTimeoutError(
                 f"server at {self.url!r} did not complete "
@@ -563,14 +678,278 @@ class McpHttpClient:
                 f"object: {result!r}")
         return result
 
-    def close(self) -> None:
-        """Mark the client closed. No session-termination
-        DELETE is sent in this slice (stated in the module
-        docstring): the server-side session, if any, is left
-        to expire. Idempotent."""
+    # -- SI-151: standalone GET stream + session lifecycle ----------------
+
+    def open_stream(self, *, last_event_id: str | None = None,
+                    timeout: float | None = None) -> "McpHttpStream":
+        """Open the standalone GET stream (SI-151): a GET to
+        the same endpoint with ``Accept: text/event-stream``,
+        the session/protocol headers, and ``Last-Event-ID``
+        when a resumption token is known (the explicit
+        ``last_event_id`` wins; otherwise the client's
+        tracked :attr:`last_event_id`). Returns an open
+        :class:`McpHttpStream`; the caller reads a bounded
+        number of events from it and closes it.
+
+        Fail-closed: a closed client, an HTTP error (405
+        included — the server offers no standalone stream),
+        a redirect, or a non-SSE answer is a typed error,
+        never a silent empty stream. The stream itself is
+        UNGOVERNED transport: messages on it are counted
+        and set aside, never answered, never executed."""
+        if self._closed:
+            raise McpProtocolError(
+                "the client is closed; no stream can be "
+                "opened")
+        resume_from = last_event_id if last_event_id is not None \
+            else self.last_event_id
+        headers = {"Accept": "text/event-stream"}
+        if self.session_id:
+            headers["Mcp-Session-Id"] = self.session_id
+        if self.protocol_version:
+            headers["MCP-Protocol-Version"] = \
+                self.protocol_version
+        if resume_from is not None:
+            headers["Last-Event-ID"] = str(resume_from)
+        budget = self.timeout if timeout is None else timeout
+        if not isinstance(budget, (int, float)) \
+                or isinstance(budget, bool) or budget <= 0:
+            raise ValueError("timeout must be a positive number "
+                             "of seconds")
+        request = urllib.request.Request(
+            self.url, method="GET", headers=headers)
+        response = self._send(request, "GET (standalone stream)",
+                              float(budget))
+        try:
+            status = getattr(response, "status", 200)
+            content_type = (response.headers.get(
+                "Content-Type") or "").lower()
+            if status != 200 or \
+                    "text/event-stream" not in content_type:
+                raise McpProtocolError(
+                    f"server answered the standalone GET "
+                    f"stream request with HTTP {status} / "
+                    f"Content-Type {content_type!r}, not an "
+                    f"SSE stream: no standalone stream is "
+                    f"offered (fail closed)")
+            self._capture_session(response)
+        except Exception:
+            try:
+                response.close()
+            except Exception:
+                pass
+            raise
+        return McpHttpStream(self, response, float(budget))
+
+    def terminate_session(self) -> bool:
+        """Terminate the server-side session explicitly
+        (SI-151): send one DELETE to the endpoint carrying
+        the session header. Returns True only when the
+        server accepted the DELETE (HTTP 200/202/204).
+        Returns False when there is no session to terminate
+        or the session was already terminated — never a
+        faked success. Typed transport errors raise. On
+        success the client is closed: a terminated session
+        carries no further requests."""
+        if self.session_id is None or self.session_terminated:
+            return False
+        headers = {}
+        if self.session_id:
+            headers["Mcp-Session-Id"] = self.session_id
+        if self.protocol_version:
+            headers["MCP-Protocol-Version"] = \
+                self.protocol_version
+        request = urllib.request.Request(
+            self.url, method="DELETE", headers=headers)
+        response = self._send(request, "DELETE (session "
+                                       "termination)",
+                              self.timeout)
+        try:
+            status = getattr(response, "status", 200)
+            if status not in (200, 202, 204):
+                raise McpProtocolError(
+                    f"server answered session termination "
+                    f"with HTTP {status}, not an acceptance")
+            try:
+                response.read(_MAX_BODY_BYTES + 1)
+            except Exception:
+                pass
+        finally:
+            try:
+                response.close()
+            except Exception:
+                pass
+        self.session_terminated = True
         self._closed = True
+        return True
+
+    def close(self) -> None:
+        """Mark the client closed. By default no
+        session-termination DELETE is sent (the SI-140
+        behaviour): the server-side session, if any, is
+        left to expire. When the client was constructed
+        with ``terminate_on_close=True``, close attempts
+        :meth:`terminate_session` once; a failure is
+        recorded on :attr:`termination_error`, never
+        reported as a success. Idempotent."""
+        if self._closed:
+            return
+        self._closed = True
+        if self._terminate_on_close and self.session_id \
+                and not self.session_terminated:
+            # terminate_session() checks _closed via _send
+            # path only — it sends directly, so temporarily
+            # reopen for this one act.
+            self._closed = False
+            try:
+                self.terminate_session()
+            except Exception as e:  # recorded, not hidden
+                self.termination_error = \
+                    f"{type(e).__name__}: {e}"
+                self._closed = True
 
     def __enter__(self) -> "McpHttpClient":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+
+class McpHttpStream:
+    """One open standalone GET stream (SI-151), returned by
+    :meth:`McpHttpClient.open_stream`. Reading is bounded:
+    :meth:`read_events` returns after at most
+    ``max_events`` dispatched events, at EOF, or raises
+    :class:`McpTimeoutError` if the server holds the
+    stream open past the timeout without completing an
+    event — an idle open stream is never reported as
+    events that did not arrive.
+
+    Every decoded message is appended to the owning
+    client's ``notifications`` (counted and set aside,
+    never answered — including server-initiated requests,
+    which carry an ``id`` and a ``method`` and are still
+    never answered) and also returned to the caller.
+    Every event ``id:`` updates the client's
+    ``last_event_id`` resumption token."""
+
+    def __init__(self, client: McpHttpClient, response,
+                 timeout: float):
+        self._client = client
+        self._response = response
+        self.timeout = timeout
+        self._closed = False
+        self.events_seen: int = 0
+
+    @property
+    def last_event_id(self) -> str | None:
+        return self._client.last_event_id
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def read_events(self, max_events: int = 100) -> list:
+        """Read up to ``max_events`` events; returns the
+        decoded messages received in this call (possibly
+        fewer at EOF, possibly empty only at immediate
+        EOF). Raises the client's typed errors on a
+        non-JSON payload, an over-cap line, or a timeout."""
+        if not isinstance(max_events, int) \
+                or isinstance(max_events, bool) \
+                or max_events <= 0:
+            raise ValueError("max_events must be a positive "
+                             "integer (reads are bounded)")
+        if self._closed:
+            raise McpProtocolError(
+                "the stream is closed; no further events "
+                "can be read")
+        received: list = []
+        data_lines: list = []
+        event_id: list = [None]
+
+        def dispatch():
+            if event_id[0] is not None:
+                self._client.last_event_id = event_id[0]
+                event_id[0] = None
+            if not data_lines:
+                return None
+            payload = "\n".join(data_lines).strip()
+            data_lines.clear()
+            if not payload:
+                return None
+            try:
+                decoded = json.loads(payload)
+            except json.JSONDecodeError as e:
+                raise McpProtocolError(
+                    f"server sent a non-JSON SSE data "
+                    f"payload on the standalone GET stream: "
+                    f"{payload[:200]!r} ({e})") from e
+            if not isinstance(decoded, dict):
+                raise McpProtocolError(
+                    f"server sent a non-object SSE message "
+                    f"on the standalone GET stream: "
+                    f"{payload[:200]!r}")
+            # Counted and set aside, never answered — the
+            # SI-140 rule, on this stream too.
+            self._client.notifications.append(decoded)
+            self.events_seen += 1
+            return decoded
+
+        try:
+            while len(received) < max_events:
+                line = self._response.readline(
+                    _MAX_SSE_LINE_BYTES + 1)
+                if not line:
+                    message = dispatch()
+                    if message is not None:
+                        received.append(message)
+                    self.close()
+                    break
+                if len(line) > _MAX_SSE_LINE_BYTES:
+                    raise McpProtocolError(
+                        f"server sent an SSE line over the "
+                        f"{_MAX_SSE_LINE_BYTES}-byte cap on "
+                        f"the standalone GET stream")
+                text = line.decode(
+                    "utf-8", errors="replace").rstrip("\r\n")
+                if text == "":
+                    message = dispatch()
+                    if message is not None:
+                        received.append(message)
+                    continue
+                if text.startswith(":"):
+                    continue  # SSE comment / keep-alive
+                if text.startswith("data:"):
+                    data = text[len("data:"):]
+                    if data.startswith(" "):
+                        data = data[1:]
+                    data_lines.append(data)
+                elif text.startswith("id:"):
+                    value = text[len("id:"):].strip()
+                    if value:
+                        event_id[0] = value
+                # event:/retry: fields are parsed past.
+        except (TimeoutError, socket.timeout) as e:
+            raise McpTimeoutError(
+                f"server at {self._client.url!r} did not "
+                f"complete a standalone-stream event within "
+                f"{self.timeout:g}s") from e
+        return received
+
+    def close(self) -> None:
+        """Close the stream response. Idempotent. Sends
+        nothing: closing a stream is not session
+        termination (see terminate_session)."""
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._response.close()
+        except Exception:
+            pass
+
+    def __enter__(self) -> "McpHttpStream":
         return self
 
     def __exit__(self, *exc) -> None:
