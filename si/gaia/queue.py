@@ -11,6 +11,7 @@ kinds:
 - **Writers** — :func:`record_queue_batch`,
   :func:`record_queue_claim`, :func:`record_queue_recovery_reclaim`,
   :func:`record_queue_refusal`, :func:`record_queue_skip`,
+  :func:`record_queue_cancel` (SI-158),
   :func:`record_queue_stop`,
   :func:`record_queue_resume`,
   :func:`record_queue_outcome_unknown`,
@@ -64,6 +65,13 @@ Fold rules (§5.2, §5.4, §11, §13.1), as implemented here:
   its still-``queued`` intents derived to ``held``; a later
   resume un-holds them (they fold back to ``queued``). A restart
   never clears a stop — the fold is all there is (§11.3).
+- ``queue_cancel`` (SI-158/A2A-CANCEL-1) is the A2A cancel
+  act's entry: a still-resting (``queued`` / ``held``) intent is
+  concluded ``cancelled`` — terminal, never claimed, never
+  executed. It is a new journaled fact standing beside the
+  admission, never a rewrite of it: the gate verdict stays
+  ADMIT, and the cancellation is the separate later act that
+  retired the intent before any claim.
 - integrity faults (§5.4), scoped to queue-managed intents
   (``batch_seq`` is not None, or a claim exists): an outcome
   entry with no prior claim, or a second outcome entry for the
@@ -123,6 +131,7 @@ ALL_STATES = (
     "skipped",
     "held",
     "outcome-unknown",
+    "cancelled",
     "compensated",
 )
 
@@ -142,6 +151,7 @@ TERMINAL_STATES = {
     "refused-at-claim",
     "skipped",
     "outcome-unknown",
+    "cancelled",
 }
 
 #: States counted toward a task summary's queue depth (the task
@@ -291,6 +301,30 @@ def record_queue_skip(journal, task_seq, edit_id, intent_seq,
         "dependency_outcome_seq": dependency_outcome_seq,
     }
     return _record_queue_entry(journal, "queue_skip", record)
+
+
+def record_queue_cancel(journal, task_seq, edit_id, intent_seq,
+                        cause, operator="a2a-client") -> dict:
+    """Journal a cancel entry (SI-158/A2A-CANCEL-1): the A2A
+    cancel act concluded a still-resting intent before any
+    claim — the intent folds to ``cancelled``, terminal, and
+    never executes. ``operator`` is the act's asserted actor
+    label (the A2A surface has no authentication; the label is
+    provenance, never a verified identity — the B-5
+    discipline). This is the low-level writer; callers should
+    prefer :func:`si.gaia.a2a_cancel.cancel_a2a_task`, which
+    first verifies the folded intent really is still resting
+    (queued / held) and that the chain verifies."""
+    record = {
+        "kind": "queue_cancel",
+        "source": "a2a-tasks",
+        "task_seq": task_seq,
+        "edit_id": edit_id,
+        "intent_seq": intent_seq,
+        "cause": cause,
+        "operator": operator,
+    }
+    return _record_queue_entry(journal, "queue_cancel", record)
 
 
 def record_queue_stop(journal, task_seq, cause, detail="",
@@ -486,6 +520,13 @@ class QueueIntentState:
     skip_cause: str | None = None
     skip_dependency_seq: int | None = None
     skip_dependency_outcome_seq: int | None = None
+    #: SI-158 (A2A-CANCEL-1): the journaled ``queue_cancel``
+    #: entry that concluded this intent, when one exists — its
+    #: journal sequence and its cause. The admission verdict is
+    #: untouched: cancellation annotates the intent's fate, it
+    #: does not rewrite why the intent was admitted.
+    cancel_seq: int | None = None
+    cancel_cause: str | None = None
     #: The ``ts`` of this intent's own self-edit row — the
     #: admission timestamp recorded in the journal, from which
     #: Q-2 measures claim-time residence.
@@ -864,7 +905,7 @@ def fold_queue(journal, task_seq=None) -> QueueFold:
             state = _find_state(fold, record, row)
             if state is None or state.state in (
                     "executed", "rejected", "escalated",
-                    "refused-at-claim", "skipped"):
+                    "refused-at-claim", "skipped", "cancelled"):
                 continue
             state.state = "outcome-unknown"
             state.outcome_unknown_seq = seq
@@ -932,6 +973,22 @@ def fold_queue(journal, task_seq=None) -> QueueFold:
             state.skip_dependency_seq = record.get("dependency_seq")
             state.skip_dependency_outcome_seq = \
                 record.get("dependency_outcome_seq")
+            continue
+
+        if kind == "queue_cancel":
+            state = _find_state(fold, record, row)
+            if state is None or state.state in TERMINAL_STATES:
+                continue
+            # SI-158: the cancel act's journaled fact. Only a
+            # still-resting intent can be cancelled (the act
+            # refuses every other state before journaling), so
+            # a cancel naming a terminal intent can only be a
+            # tampered or replayed journal — the fold leaves
+            # the terminal state standing, exactly as it does
+            # for a skip.
+            state.state = "cancelled"
+            state.cancel_seq = seq
+            state.cancel_cause = record.get("cause")
             continue
 
         if kind == "tool_result" and row.get("self_edit_id"):
@@ -1041,6 +1098,8 @@ def queue_state_view(fold: QueueFold, task_seq) -> dict:
             "outcome_status": state.outcome_status,
             "refusal_cause": state.refusal_cause,
             "skip_cause": state.skip_cause,
+            "cancel_seq": state.cancel_seq,
+            "cancel_cause": state.cancel_cause,
             "outcome_unknown_seq": state.outcome_unknown_seq,
             "outcome_unknown_cause": state.outcome_unknown_cause,
             "recovery_observations": list(

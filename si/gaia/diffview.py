@@ -81,7 +81,7 @@ DIFFVIEW_LABEL: str = (
 _FOLD_KINDS = {
     "task", "queue_batch", "queue_stop", "queue_resume",
     "queue_claim", "queue_recovery_reclaim", "queue_refusal",
-    "queue_skip", "queue_outcome_unknown",
+    "queue_skip", "queue_cancel", "queue_outcome_unknown",
     "queue_recovery_observation", "queue_disposition",
     "escalation_resolution", "tool_result",
 }

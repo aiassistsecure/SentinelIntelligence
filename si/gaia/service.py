@@ -44,6 +44,16 @@ Surface (localhost by default; see the honesty labels below):
                            exactly once; ESCALATE / REJECT are
                            409 and journal nothing (see
                            si.gaia.a2a_exec)
+    POST /a2a/tasks/<seq>/cancel
+                        -> (SI-158) the explicit cancel act:
+                           journal one queue_cancel entry for
+                           a task whose intent still rests
+                           queued — the shared fold concludes
+                           it cancelled and it never executes;
+                           executed / ESCALATE / REJECT are
+                           409 and journal nothing; a repeat
+                           cancel reports the resting state
+                           (see si.gaia.a2a_cancel)
     GET  /a2a/tasks/<seq>/stream
                         -> (SI-139) that task's A2A state
                            transitions as SSE over the SI-47
@@ -194,6 +204,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from si.gaia.a2a_cancel import A2A_CANCEL_LABEL
 from si.gaia.a2a_exec import A2A_EXEC_LABEL
 from si.gaia.a2a_stream import A2A_STREAM_LABEL
 from si.gaia.a2a_tasks import A2A_TASKS_LABEL
@@ -486,7 +497,7 @@ def build_provenance_trail(journal, task_seq: int) -> dict:
     # the SSE spine's task filter uses, si.gaia.events).
     queue_kinds = ("queue_batch", "queue_claim",
                    "queue_recovery_reclaim", "queue_refusal",
-                   "queue_skip",
+                   "queue_skip", "queue_cancel",
                    "queue_stop", "queue_resume",
                    "queue_outcome_unknown",
                    "queue_recovery_observation",
@@ -916,6 +927,18 @@ class ServiceState:
                     "the journaled outcome and journals "
                     "nothing (exactly-once is a fold fact); "
                     "404 when no task entry exists at <seq>"),
+                "POST /a2a/tasks/<seq>/cancel": (
+                    "the explicit cancel act (SI-158): journal "
+                    "one queue_cancel entry for that one task "
+                    "whose intent still rests queued — the "
+                    "shared fold concludes it cancelled and it "
+                    "never executes (any request body is "
+                    "ignored); an executed, escalated, "
+                    "rejected or claimed task is not-"
+                    "cancellable (409, nothing journaled); a "
+                    "repeat act on a cancelled task reports "
+                    "the resting state and journals nothing; "
+                    "404 when no task entry exists at <seq>"),
                 "GET /a2a/tasks/<seq>": (
                     "one A2A task's current folded state "
                     "(SI-135): the borrowed-vocabulary state, "
@@ -996,6 +1019,7 @@ class ServiceState:
             "queue_exposure": QUEUE_EXPOSURE_LABEL,
             "a2a_tasks": A2A_TASKS_LABEL,
             "a2a_exec": A2A_EXEC_LABEL,
+            "a2a_cancel": A2A_CANCEL_LABEL,
             "a2a_stream": A2A_STREAM_LABEL,
             "submitter_identity": SUBMITTER_IDENTITY_LABEL,
             "auth": NO_AUTH_LABEL,
@@ -1438,6 +1462,34 @@ def make_service_server(bundle_dir: str, host: str = "127.0.0.1",
                 return
             self._send_json(200, out)
 
+        def _handle_a2a_task_cancel(self, task_seq: int) -> None:
+            """POST /a2a/tasks/<seq>/cancel — the SI-158
+            cancel act.
+
+            Journals one queue_cancel entry for that one
+            task whose intent still rests queued (si.gaia.
+            a2a_cancel): the shared fold concludes it
+            cancelled and it never executes — the request
+            carries no tool, args or reason and any body
+            sent with it is ignored (never read). A task
+            that cannot be cancelled (executed / escalated /
+            rejected / claimed / otherwise concluded) is
+            409 with the resting states named and nothing
+            journaled; a repeat cancel on a cancelled task
+            is 200 already-cancelled and journals nothing;
+            an unknown task is 404.
+            """
+            from si.gaia.a2a_cancel import cancel_a2a_task
+            try:
+                out = cancel_a2a_task(state.bundle_dir, task_seq)
+            except KeyError as e:
+                self._send_json(404, {"error": str(e)})
+                return
+            if out["status"] == "not-cancellable":
+                self._send_json(409, out)
+                return
+            self._send_json(200, out)
+
         def do_POST(self) -> None:  # noqa: N802 - stdlib name
             path = urlparse(self.path).path
             if path in ("/gaia/proposals",
@@ -1450,15 +1502,18 @@ def make_service_server(bundle_dir: str, host: str = "127.0.0.1",
             a2a_parts = [p for p in path.split("/") if p]
             if len(a2a_parts) == 4 and a2a_parts[0] == "a2a" \
                     and a2a_parts[1] == "tasks" \
-                    and a2a_parts[3] == "execute":
+                    and a2a_parts[3] in ("execute", "cancel"):
                 try:
-                    execute_seq = int(a2a_parts[2])
+                    act_seq = int(a2a_parts[2])
                 except ValueError:
                     self._send_json(400, {
                         "error": "a2a task handle must be an "
                                  "integer journal seq"})
                     return
-                self._handle_a2a_task_execute(execute_seq)
+                if a2a_parts[3] == "execute":
+                    self._handle_a2a_task_execute(act_seq)
+                else:
+                    self._handle_a2a_task_cancel(act_seq)
                 return
             is_disposition = False
             task_seq = None
