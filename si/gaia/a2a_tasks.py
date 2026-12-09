@@ -46,7 +46,12 @@ queue/drain machinery (the Q-1 Drainer) — driven by the task
 loop, by an operator, or, since SI-143, by the explicit
 execute act ``POST /a2a/tasks/<seq>/execute``
 (:mod:`si.gaia.a2a_exec`), never as a side effect of a
-submission. On ESCALATE
+submission. Since SI-158 a task resting queued can also be
+concluded by the explicit cancel act
+``POST /a2a/tasks/<seq>/cancel``
+(:mod:`si.gaia.a2a_cancel`), which journals a
+``queue_cancel`` entry and folds the intent ``cancelled`` —
+a new journaled fact, never a rewrite of the admission. On ESCALATE
 the task rests ``escalated`` — visible, unresolved, NOT
 executed, awaiting the existing operator resolution path. On
 REJECT the work is refused; the rejection itself is journaled
@@ -101,6 +106,7 @@ INTENT_STATE_TO_A2A = {
     "rejected": "rejected",
     "refused-at-claim": "failed",
     "skipped": "canceled",
+    "cancelled": "canceled",
 }
 
 #: Folded states after which an intent never moves again
@@ -108,7 +114,7 @@ INTENT_STATE_TO_A2A = {
 #: the operator-gated outcome-unknown).
 _TERMINAL_FOR_TASK = {
     "rejected", "escalated", "executed", "refused-at-claim",
-    "skipped", "outcome-unknown",
+    "skipped", "outcome-unknown", "cancelled",
 }
 
 
@@ -124,7 +130,7 @@ def a2a_state_for_states(states) -> str:
     ``input-required`` if any intent awaits an operator,
     ``failed`` if any was refused at claim, ``rejected`` if
     any was gate-rejected, ``completed`` if any executed,
-    ``canceled`` when only skips remain.
+    ``canceled`` when only skips / cancellations remain.
     """
     states = list(states or [])
     if not states:

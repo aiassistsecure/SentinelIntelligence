@@ -155,11 +155,13 @@ def test_fold_derives_states_from_verdicts(journal):
     assert priced.tool == "fs_read"
     assert priced.args == {"path": "a.txt"}
     # The state vocabulary is §5.2's, and the terminal set is
-    # the one the slice spec pins.
+    # the one the slice spec pins — extended by SI-158
+    # (A2A-CANCEL-1), whose queue_cancel entry concludes a
+    # resting intent in the new terminal state "cancelled".
     assert "held" in ALL_STATES and "outcome-unknown" in ALL_STATES
     assert TERMINAL_STATES == {
         "rejected", "escalated", "executed", "refused-at-claim",
-        "skipped", "outcome-unknown"}
+        "skipped", "outcome-unknown", "cancelled"}
 
 
 def test_writers_return_journal_seq_and_record_fields(journal):

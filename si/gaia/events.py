@@ -450,7 +450,9 @@ def queue_state_for_row(collection: str, row: dict) -> str | None:
     intents to ``held`` / back to ``queued`` respectively);
     ``queue_recovery_observation`` and ``queue_disposition``
     annotate an ``outcome-unknown`` intent without moving it,
-    so they carry ``outcome-unknown``. Compensation is an
+    so they carry ``outcome-unknown``; ``queue_cancel``
+    (SI-158) transitions its intent to ``cancelled``.
+    Compensation is an
     annotation in the fold (§5.2), never a state, so no row
     carries ``compensated`` here.
     """
@@ -473,6 +475,7 @@ def queue_state_for_row(collection: str, row: dict) -> str | None:
         "queue_recovery_reclaim": "claimed",
         "queue_refusal": "refused-at-claim",
         "queue_skip": "skipped",
+        "queue_cancel": "cancelled",
         "queue_outcome_unknown": "outcome-unknown",
         "queue_recovery_observation": "outcome-unknown",
         "queue_disposition": "outcome-unknown",

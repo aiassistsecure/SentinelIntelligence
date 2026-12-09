@@ -1,5 +1,6 @@
 """Gaia A2A Agent Card (SI-129; task surface SI-135; task
-stream SI-139; task execution SI-143).
+stream SI-139; task execution SI-143; task cancellation
+SI-158).
 
 An A2A-style Agent Card for the Gaia node, in the shape the A2A
 protocol publishes at ``/.well-known/agent-card.json``: name,
@@ -21,8 +22,10 @@ in ``x-gaia-a2a-tasks`` (``supported: true``, the endpoint
 strings pinned by the tests) and ``x-gaia-a2a-scope``. A2A here
 means agent-to-agent in the plain sense: **no A2A JSON-RPC
 methods exist** (no ``tasks/send``, no ``tasks/sendSubscribe``,
-no ``tasks/get`` / ``tasks/cancel``, no push-notification
-endpoint) and **no spec compliance is claimed**. The A2A
+no ``tasks/get``, and no JSON-RPC ``tasks/cancel`` — the
+SI-158 cancel act is a Gaia-native POST on this surface, not
+that method — and no push-notification endpoint) and **no
+spec compliance is claimed**. The A2A
 ``capabilities`` fields therefore remain all ``false`` — they
 are about streaming, push, and state-transition history, none
 of which the task surface adds:
@@ -52,7 +55,11 @@ endpoints — which journal and price every submission through
 the existing gate path and execute nothing themselves — and,
 since SI-143, execute an admitted task through the explicit
 execute act (POST /a2a/tasks/<seq>/execute), which drains it
-through the existing queue/drain machinery.
+through the existing queue/drain machinery — and, since
+SI-158, cancel a task that still rests queued through the
+explicit cancel act (POST /a2a/tasks/<seq>/cancel), which
+journals a queue_cancel entry and concludes it cancelled;
+cancellation never un-executes anything.
 
 The card also carries no authentication claim: the Gaia service
 has no auth (see :data:`A2A_SCOPE_LABEL` and the service's
@@ -104,10 +111,16 @@ A2A_SCOPE_LABEL = (
     "adds Gaia-native streaming of a task's state transitions "
     "(GET /a2a/tasks/<seq>/stream, SSE over the SI-47 spine, "
     "derived from the journal) — real and end-to-end, but NOT "
-    "the spec's tasks/sendSubscribe method. No A2A "
+    "the spec's tasks/sendSubscribe method. SI-158 "
+    "adds the explicit cancel act (POST "
+    "/a2a/tasks/<seq>/cancel), the execute act's sibling: a "
+    "task whose intent still rests queued is concluded "
+    "cancelled by one journaled queue_cancel entry, and an "
+    "executed task cannot be cancelled at all. No A2A "
     "JSON-RPC methods are implemented (no tasks/send, "
-    "tasks/sendSubscribe, tasks/get or tasks/cancel, and no "
-    "push notifications) and no spec compliance is claimed — "
+    "tasks/sendSubscribe or tasks/get methods, no JSON-RPC "
+    "tasks/cancel method, and no push notifications) and no "
+    "spec compliance is claimed — "
     "A2A here means agent-to-agent in the plain sense, with "
     "the spec's task-state vocabulary borrowed and mapped "
     "onto folded journal states.")
@@ -119,6 +132,7 @@ A2A_TASKS = {
     "supported": True,
     "submit": "POST /a2a/tasks",
     "execute": "POST /a2a/tasks/<seq>/execute",
+    "cancel": "POST /a2a/tasks/<seq>/cancel",
     "get": "GET /a2a/tasks/<seq>",
     "list": "GET /a2a/tasks",
     "stream": "GET /a2a/tasks/<seq>/stream",
@@ -156,6 +170,12 @@ SERVICE_ENDPOINTS = {
         "the explicit execute act (SI-143): drain that one "
         "task through the existing Q-1 Drainer — only the "
         "journaled ADMIT intent executes, exactly once"),
+    "POST /a2a/tasks/<seq>/cancel": (
+        "the explicit cancel act (SI-158): journal one "
+        "queue_cancel entry for a task whose intent still "
+        "rests queued — the shared fold concludes it "
+        "cancelled and it never executes; an executed task "
+        "cannot be cancelled"),
     "GET /a2a/tasks/<seq>": (
         "one A2A task's current folded state (SI-135)"),
     "GET /a2a/tasks": (
